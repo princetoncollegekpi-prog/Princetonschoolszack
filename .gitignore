@@ -1,0 +1,7 @@
+node_modules/
+.next/
+.env.local
+.env
+.env.production
+tools/lan-cbt/.env.lan
+tools/lan-cbt/data/
