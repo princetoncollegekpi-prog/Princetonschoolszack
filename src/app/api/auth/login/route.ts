@@ -3,6 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { campusMemberships, campuses, profiles, students } from "@/db/schema";
 import { ACCESS_COOKIE, isRole, REFRESH_COOKIE, supabaseAuthConfig } from "@/lib/portal-auth";
+import { isReservedCampusSlug, postLoginRedirect } from "@/lib/portal-routes";
 import { createStudentSession, verifyStudentPassword } from "@/lib/student-auth";
 
 export const dynamic = "force-dynamic";
@@ -26,7 +27,7 @@ export async function POST(request: NextRequest) {
   if (role !== "student" && !identifier.includes("@")) {
     return NextResponse.json({ error: "Staff and parent sign-in requires the email address assigned by the school." }, { status: 400 });
   }
-  if (role !== "super_admin" && !/^[a-z0-9-]{2,80}$/.test(campusSlug)) {
+  if (role !== "super_admin" && (!/^[a-z0-9-]{2,80}$/.test(campusSlug) || isReservedCampusSlug(campusSlug))) {
     return NextResponse.json({ error: "Choose a valid campus." }, { status: 400 });
   }
 
@@ -89,11 +90,8 @@ export async function POST(request: NextRequest) {
     const secure = process.env.NODE_ENV === "production";
     const responseBody = NextResponse.json({
       ok: true,
-      redirectTo: profile.forcePasswordChange
-        ? `/portal/change-password?campus=${encodeURIComponent(campusSlug)}${role === "super_admin" ? "&central=1" : ""}`
-        : role === "super_admin"
-          ? "/portal/super-admin/dashboard"
-          : `/portal/${encodeURIComponent(campusSlug)}/dashboard`,
+      // The Super Admin is never tied to a campus slug, so "campus" from the request is ignored for that role.
+      redirectTo: postLoginRedirect({ role, campusSlug, forcePasswordChange: profile.forcePasswordChange }),
       campusName,
     });
     responseBody.cookies.set(ACCESS_COOKIE, session.access_token, { httpOnly: true, secure, sameSite: "lax", path: "/", maxAge: Math.max(session.expires_in ?? 3600, 60) });

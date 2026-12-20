@@ -1,13 +1,16 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { PortalLoginForm } from "@/components/portal-login-form";
 import { SchoolWordmark } from "@/components/school-mark";
 import { ensureDefaultCampuses, getCampusBySlug } from "@/lib/default-campuses";
+import { SUPER_ADMIN_LOGIN_PATH } from "@/lib/portal-routes";
 
 export const dynamic = "force-dynamic";
 
 export default async function CampusLoginPage({ params, searchParams }: { params: Promise<{ campus: string }>; searchParams: Promise<{ role?: string }> }) {
   const [{ campus: slug }, query] = await Promise.all([params, searchParams]);
+  // "central" is the internal label for school-wide administration, not a campus: send stale links to the real Super Admin sign-in.
+  if (slug === "central") redirect(SUPER_ADMIN_LOGIN_PATH);
   await ensureDefaultCampuses();
   const campus = await getCampusBySlug(slug);
   if (!campus?.active) notFound();

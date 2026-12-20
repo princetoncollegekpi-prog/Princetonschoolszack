@@ -68,7 +68,7 @@ export function SuperAdminLoginForm() {
       const response = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: form.get("email"), password: form.get("password"), role: "super_admin", campus: "central" }),
+        body: JSON.stringify({ email: form.get("email"), password: form.get("password"), role: "super_admin" }),
       });
       const result = (await response.json()) as { error?: string; redirectTo?: string };
       if (!response.ok || !result.redirectTo) throw new Error(result.error ?? "Unable to sign in.");

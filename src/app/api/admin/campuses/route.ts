@@ -3,6 +3,7 @@ import { asc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { auditLogs, campuses } from "@/db/schema";
 import { getPortalIdentity } from "@/lib/portal-auth";
+import { isReservedCampusSlug } from "@/lib/portal-routes";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -37,6 +38,7 @@ export async function POST(request: NextRequest) {
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || slug.length < 2 || name.length < 2 || typeof division !== "string" || !validDivisions.includes(division as (typeof validDivisions)[number])) {
     return NextResponse.json({ error: "Enter a unique URL slug, campus name and valid school division." }, { status: 422 });
   }
+  if (isReservedCampusSlug(slug)) return NextResponse.json({ error: "That URL slug is reserved for the portal. Choose a different campus slug." }, { status: 422 });
   if (admissionsEmail && !/^\S+@\S+\.\S+$/.test(admissionsEmail)) return NextResponse.json({ error: "Enter a valid campus admissions email address." }, { status: 422 });
 
   try {

@@ -1,9 +1,9 @@
-
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { PasswordChangeForm } from "@/components/password-change-form";
 import { SchoolWordmark } from "@/components/school-mark";
 import { getPortalIdentity } from "@/lib/portal-auth";
+import { decideChangePasswordRoute, parseCampusSlug } from "@/lib/portal-routes";
 
 export const dynamic = "force-dynamic";
 
@@ -14,42 +14,23 @@ export default async function ChangePasswordPage({
 }) {
   const query = await searchParams;
 
-  const campus =
-    query.campus && /^[a-z0-9-]{2,80}$/.test(query.campus)
-      ? query.campus
-      : undefined;
-
+  // "central" (and other reserved words) can never be treated as a campus slug.
+  const campus = parseCampusSlug(query.campus);
   const centralRequested = query.central === "1";
 
-  const identity = await getPortalIdentity(
-    centralRequested
-      ? {}
-      : campus
-        ? { campusSlug: campus }
-        : {}
-  );
+  // Privileges come from the authenticated identity only; the query string just says where to go next.
+  const superAdminIdentity = await getPortalIdentity({ expectedRole: "super_admin" });
+  const campusIdentity =
+    !superAdminIdentity && !centralRequested && campus ? await getPortalIdentity({ campusSlug: campus }) : null;
 
-  if (!identity) {
-    redirect(
-      centralRequested
-        ? "/portal/super-admin/login"
-        : campus
-          ? `/portal/${campus}/login`
-          : "/portal/super-admin/login"
-    );
-  }
-
-  const central = identity.profile.systemRole === "super_admin";
-
-  if (centralRequested && !central) {
-    redirect(campus ? `/portal/${campus}/login` : "/portal");
-  }
-
-  const redirectTo = central
-    ? "/portal/super-admin/dashboard"
-    : campus
-      ? `/portal/${campus}/dashboard`
-      : "/portal";
+  const decision = decideChangePasswordRoute({
+    centralRequested,
+    campus,
+    isSuperAdmin: Boolean(superAdminIdentity),
+    hasCampusAccess: Boolean(campusIdentity),
+  });
+  if (decision.action === "redirect") redirect(decision.to);
+  const redirectTo = decision.redirectTo;
 
   return (
     <main className="portal-login-page">
