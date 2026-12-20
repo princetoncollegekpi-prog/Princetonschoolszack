@@ -1,0 +1,18 @@
+{
+  "format": "princeton-schools-offline-cbt",
+  "version": 1,
+  "exam": {
+    "id": "REPLACE-WITH-SCHOOL-EXAM-ID",
+    "title": "REPLACE WITH EXAM TITLE",
+    "subject": "REPLACE WITH SUBJECT",
+    "campus": "REPLACE WITH CAMPUS",
+    "durationMinutes": 45,
+    "instructions": "Read every question carefully. Your answers are saved on this device.",
+    "allowResume": true
+  },
+  "student": {
+    "fullName": "REPLACE WITH STUDENT NAME",
+    "admissionNumber": "REPLACE WITH ADMISSION NUMBER"
+  },
+  "questions": []
+}

@@ -1,0 +1,4 @@
+.env.lan
+data/
+*.tmp
+*.bak

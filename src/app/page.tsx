@@ -1,0 +1,26 @@
+import { and, asc, desc, eq, gt } from "drizzle-orm";
+import { db } from "@/db";
+import { announcements, schoolEvents } from "@/db/schema";
+import { SchoolHome } from "@/components/school-home";
+import { ensureDefaultCampuses } from "@/lib/default-campuses";
+
+export const dynamic = "force-dynamic";
+
+export default async function HomePage() {
+  const campuses = await ensureDefaultCampuses();
+  const [noticeRows, eventRows] = await Promise.all([
+    db.select({ id: announcements.id, title: announcements.title, body: announcements.body, createdAt: announcements.createdAt, campusId: announcements.campusId })
+      .from(announcements).where(eq(announcements.published, true)).orderBy(desc(announcements.publishedAt)).limit(3),
+    db.select({ id: schoolEvents.id, title: schoolEvents.title, summary: schoolEvents.summary, startsAt: schoolEvents.startsAt, location: schoolEvents.location, campusId: schoolEvents.campusId })
+      .from(schoolEvents).where(and(eq(schoolEvents.published, true), gt(schoolEvents.startsAt, new Date()))).orderBy(asc(schoolEvents.startsAt)).limit(4),
+  ]);
+  const campusNames = new Map(campuses.map((campus) => [campus.id, campus.name]));
+
+  return (
+    <SchoolHome
+      campuses={campuses.map((campus) => ({ slug: campus.slug, name: campus.name, division: campus.division, description: campus.description, address: campus.address }))}
+      notices={noticeRows.map((notice) => ({ ...notice, createdAt: notice.createdAt.toISOString(), campusName: notice.campusId ? campusNames.get(notice.campusId) ?? null : null }))}
+      events={eventRows.map((event) => ({ ...event, startsAt: event.startsAt.toISOString(), campusName: event.campusId ? campusNames.get(event.campusId) ?? null : null }))}
+    />
+  );
+}

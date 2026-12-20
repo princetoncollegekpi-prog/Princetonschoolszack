@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#7b173e">
+  <meta name="description" content="Princeton Schools offline computer-based test runner">
+  <title>Offline CBT · Princeton Schools</title>
+  <link rel="icon" href="/school-icon.svg" type="image/svg+xml">
+  <style>
+    :root{color-scheme:light;--ink:#202735;--muted:#737d88;--navy:#102d61;--burgundy:#7b173e;--gold:#e5bb58;--paper:#fffefa;--line:#e6e8eb;--soft:#f5f6f8;--green:#287857;--red:#ae344d}
+    *{box-sizing:border-box}body{margin:0;background:#f3f4f6;color:var(--ink);font:15px/1.6 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}button,input,textarea{font:inherit}button{cursor:pointer}button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #e5bb58;outline-offset:2px}.top{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px max(20px,calc((100vw - 1120px)/2));color:#fff;background:#4d112e}.brand{display:flex;align-items:center;gap:11px;color:white;text-decoration:none}.crest{display:grid;place-items:center;width:39px;height:39px;border:1px solid var(--gold);border-radius:50%;color:#f5d780;font:700 20px Georgia,serif}.brand strong,.brand small{display:block}.brand strong{font:700 17px Georgia,serif}.brand small{margin-top:2px;color:#e4c56d;font-size:8px;letter-spacing:.14em}.top-actions{display:flex;align-items:center;gap:12px}.home-link{color:#fff;font-size:11px;font-weight:650;text-decoration:none}.connection{display:flex;align-items:center;gap:7px;padding:6px 9px;border:1px solid rgba(255,255,255,.28);border-radius:20px;color:#fff;font-size:9px}.connection i{width:8px;height:8px;border-radius:50%;background:#6bd79b}.connection.offline i{background:#f3bb55}.wrap{width:min(1120px,calc(100% - 32px));margin:34px auto 50px}.intro{display:flex;align-items:flex-start;justify-content:space-between;gap:24px;margin-bottom:23px}.eyebrow{margin:0 0 9px;color:var(--burgundy);font-size:9px;font-weight:800;letter-spacing:.17em;text-transform:uppercase}.intro h1{margin:0;color:var(--navy);font:500 clamp(32px,5vw,48px)/1.05 Georgia,serif;letter-spacing:-.045em}.intro h1 em{color:var(--burgundy);font-weight:400}.intro-copy{max-width:420px;margin:9px 0 0;color:var(--muted);font-size:11px}.privacy-chip{flex:none;padding:8px 11px;border:1px solid #dce4ef;color:#52627b;background:#f7f9fd;font-size:9px}.notice{display:none;margin:0 0 15px;padding:11px 14px;border-left:3px solid var(--green);color:#286a50;background:#edf8f1;font-size:11px}.notice.error{border-color:var(--red);color:#84243b;background:#fff0f3}.notice.show{display:block}.panel{border:1px solid var(--line);background:white;box-shadow:0 8px 28px rgba(22,35,52,.055)}.panel-head{display:flex;align-items:center;justify-content:space-between;gap:15px;padding:18px 20px;border-bottom:1px solid var(--line)}.panel-head h2{margin:0;color:var(--navy);font:500 21px Georgia,serif}.panel-head p{margin:3px 0 0;color:#8b929a;font-size:9px}.panel-body{padding:20px}.toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:40px;padding:0 15px;border:1px solid transparent;border-radius:2px;color:#fff;background:var(--burgundy);font-size:10px;font-weight:750}.btn:hover{background:#5f1131}.btn.secondary{border-color:#dce1e7;color:var(--navy);background:#fff}.btn.secondary:hover{background:#f5f7fa}.btn.gold{color:#3b2e17;background:var(--gold)}.btn:disabled{opacity:.55;cursor:not-allowed}.file-label{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:0 15px;border:1px solid #dce1e7;color:var(--navy);background:white;font-size:10px;font-weight:750;cursor:pointer}.file-label input{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}.small-note{margin:13px 0 0;color:#858d96;font-size:9px;line-height:1.7}.small-note a{color:var(--burgundy);font-weight:750}.exam-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.exam-card{padding:17px;border:1px solid var(--line);background:#fff}.exam-card h3{margin:0;color:var(--navy);font:500 19px Georgia,serif}.exam-card p{margin:5px 0;color:#77818c;font-size:10px}.exam-meta{display:flex;gap:7px;flex-wrap:wrap;margin:12px 0}.tag{padding:4px 8px;border-radius:16px;color:#505c6a;background:#f1f3f5;font-size:8px}.exam-card__actions{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:13px;padding-top:12px;border-top:1px solid var(--line)}.exam-card__actions small{color:#808994;font-size:8px}.empty{padding:27px;border:1px dashed #d6dbe1;color:#7b858e;background:#fafbfc;font-size:10px;text-align:center}.exam-layout{display:grid;grid-template-columns:minmax(0,1fr) 240px;gap:14px}.question-panel{min-height:430px}.question-kicker{display:flex;align-items:center;justify-content:space-between;gap:10px;color:#8b929b;font-size:9px}.question-kicker strong{color:var(--burgundy)}.question-title{margin:17px 0 12px;color:#253149;font:500 clamp(19px,3vw,25px)/1.4 Georgia,serif}.question-image{display:block;max-width:min(100%,500px);max-height:300px;margin:12px 0;object-fit:contain}.options{display:grid;gap:9px;margin-top:19px}.option{display:flex;align-items:flex-start;gap:10px;padding:12px;border:1px solid #e4e7eb;background:#fff;cursor:pointer}.option:hover{border-color:#c8d2e4;background:#fbfcfe}.option.selected{border-color:#aebde0;background:#f4f6fc}.option input{width:16px;height:16px;flex:none;margin:2px 0 0;accent-color:var(--navy)}.option span{color:#445061;font-size:12px}.theory-answer{width:100%;min-height:180px;padding:12px;border:1px solid #dfe3e8;resize:vertical}.question-controls{display:flex;align-items:center;justify-content:space-between;gap:9px;margin-top:23px;padding-top:16px;border-top:1px solid var(--line)}.question-side{padding:16px}.timer{display:flex;align-items:center;justify-content:space-between;padding:12px;border:1px solid #f0dfb8;color:#795921;background:#fff9eb}.timer strong{color:var(--navy);font:500 23px ui-monospace,SFMono-Regular,monospace}.timer.danger{border-color:#e7b6c0;color:var(--red);background:#fff2f4}.side-heading{margin:17px 0 9px;color:#737d87;font-size:9px;font-weight:800;letter-spacing:.09em;text-transform:uppercase}.question-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}.number-btn{position:relative;display:grid;place-items:center;min-height:34px;border:1px solid #e1e5e9;color:#65707c;background:white;font-size:9px}.number-btn.current{border-color:var(--navy);color:white;background:var(--navy)}.number-btn.answered:not(.current){border-color:#b8d9c7;color:#236c48;background:#eef8f2}.number-btn.flagged:after{position:absolute;top:2px;right:4px;width:5px;height:5px;border-radius:50%;background:#cb7540;content:""}.legend{display:grid;gap:5px;margin-top:12px;color:#838b94;font-size:8px}.legend span{display:flex;align-items:center;gap:7px}.legend i{width:8px;height:8px;border:1px solid #d8dde2;background:#fff}.legend .answered-key{border-color:#b8d9c7;background:#e6f4ec}.legend .flag-key{border-color:#cb7540;background:#cb7540}.exam-actions{display:grid;gap:8px;margin-top:17px}.exam-actions .btn{width:100%}.review-card{padding:12px;border:1px solid #e6e9ed;background:white}.review-card h3{margin:0 0 5px;color:var(--navy);font:500 18px Georgia,serif}.review-card p{margin:4px 0;color:#737d87;font-size:10px}.review-status{display:inline-flex;padding:4px 8px;border-radius:12px;color:#286a50;background:#eaf7ef;font-size:8px;font-weight:800}.review-list{display:grid;gap:9px;margin-top:12px}.review-item{padding:10px;border:1px solid #eceff2}.review-item strong{display:block;color:#344153;font-size:9px}.review-item span{display:block;margin-top:3px;color:#6d7782;font-size:9px}.finish-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:18px}.hidden{display:none!important}.footnote{margin:18px 0 0;color:#9aa0a7;font-size:8px;line-height:1.6;text-align:center}.dialog-backdrop{position:fixed;z-index:10;inset:0;display:grid;place-items:center;padding:18px;background:rgba(18,26,39,.54)}.dialog{width:min(430px,100%);padding:24px;border:1px solid #e4e7eb;background:white;box-shadow:0 24px 70px rgba(0,0,0,.24)}.dialog h2{margin:0;color:var(--navy);font:500 24px Georgia,serif}.dialog p{color:#707b85;font-size:11px}.dialog .field{display:grid;gap:6px;margin:13px 0;color:#465161;font-size:9px;font-weight:750}.dialog input{min-height:42px;padding:8px 10px;border:1px solid #dfe3e8;font-size:12px}.dialog-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:17px}.security-note{margin-top:18px;padding:12px 14px;border:1px solid #f0dfbb;color:#705628;background:#fffaf0;font-size:9px;line-height:1.7}.security-note strong{display:block;margin-bottom:2px;color:#5d461c}.file-card{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px;border:1px solid #e8ebee;background:#f9fafb}.file-card strong{color:var(--navy);font-size:10px}.file-card small{display:block;color:#89919a;font-size:8px}.submissions{display:grid;gap:9px;margin-top:14px}.sync-label{color:#89662a;font-size:8px;font-weight:750}.sync-label.synced{color:#287857}.progress{height:5px;margin-top:12px;overflow:hidden;background:#edf0f3}.progress>i{display:block;height:100%;background:var(--gold)}
+    @media(max-width:760px){.intro{flex-direction:column}.privacy-chip{align-self:flex-start}.exam-layout{grid-template-columns:1fr}.question-side{order:-1}.question-side__top{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:center}.question-side__top .side-heading{display:none}.question-grid{grid-template-columns:repeat(8,1fr)}.exam-list{grid-template-columns:1fr}.question-panel{min-height:0}}
+    @media(max-width:480px){.top{padding:11px 13px}.home-link{display:none}.wrap{width:calc(100% - 22px);margin-top:21px}.panel-head,.panel-body{padding:14px}.question-controls{flex-wrap:wrap}.question-controls .btn{flex:1}.question-grid{grid-template-columns:repeat(6,1fr)}.toolbar .btn,.toolbar .file-label{flex:1}.question-title{font-size:20px}.panel-head h2{font-size:18px}}
+  </style>
+</head>
+<body>
+  <header class="top"><a class="brand" href="/"><span class="crest">P</span><span><strong>Princeton Schools</strong><small>THE SPIRIT OF ACHIEVEMENT</small></span></a><div class="top-actions"><span id="connection" class="connection"><i></i><span>Checking connection</span></span><a class="home-link" href="/portal">School portal ↗</a></div></header>
+  <main class="wrap">
+    <section id="homeScreen">
+      <div class="intro"><div><p class="eyebrow">Installable · Offline-ready</p><h1>Offline <em>CBT runner.</em></h1><p class="intro-copy">Import an exam package while you are online or from a teacher-provided file. Once opened, questions and answers stay on this device—even without internet.</p></div><span class="privacy-chip">◈ Local autosave on</span></div>
+      <div id="notice" class="notice" role="status"></div>
+      <section class="panel"><div class="panel-head"><div><h2>Prepare an exam on this device</h2><p>Packages contain questions and instructions, never correct answers.</p></div></div><div class="panel-body"><div class="toolbar"><label class="file-label">Choose exam package<input id="packageInput" type="file" accept=".json,application/json"></label><a class="btn secondary" href="/templates/offline-exam-package.template.json" download>Download blank template</a></div><p class="small-note">A teacher must prepare a Princeton CBT JSON package first. The package is bound to the exam title, duration, instructions, student identity and questions. <a href="/portal">Go to the school portal</a> to sign in or ask your campus office how to receive the correct package.</p></div></section>
+      <section id="examListPanel" class="panel hidden" style="margin-top:14px"><div class="panel-head"><div><h2>Prepared exams</h2><p>Choose an exam to read its instructions and begin.</p></div><button id="clearPackages" class="btn secondary" type="button">Remove local packages</button></div><div id="examList" class="panel-body exam-list"></div></section>
+      <div class="security-note"><strong>Important for invigilators</strong>This offline runner saves and resumes an attempt locally. It does not contain answer keys and cannot grade answers on the device. Submit the exported answer file to the school for secure grading. Device-level offline storage is not a substitute for supervised exam conditions.</div>
+    </section>
+
+    <section id="examScreen" class="hidden">
+      <div class="intro"><div><p class="eyebrow" id="examDivision">Princeton Schools · Offline assessment</p><h1 id="examTitle">Exam title</h1><p class="intro-copy" id="examInstructions"></p></div><span class="privacy-chip" id="studentChip">Student</span></div>
+      <div id="examNotice" class="notice" role="status"></div>
+      <div class="exam-layout"><section class="panel question-panel"><div class="panel-head"><div><h2 id="subjectTitle">Assessment</h2><p id="questionProgress">Question 1 of 1</p></div><span id="saveState" class="sync-label">Saved on this device</span></div><div class="panel-body"><div id="questionHost"></div><div class="question-controls"><button id="previousButton" class="btn secondary" type="button">← Previous</button><button id="flagButton" class="btn secondary" type="button">⚑ Flag for review</button><button id="nextButton" class="btn" type="button">Next →</button></div></div></section><aside class="panel question-side"><div class="panel-body"><div class="question-side__top"><div class="timer"><span>Time remaining</span><strong id="timer">00:00</strong></div><div><p class="side-heading">Question map</p><div id="questionGrid" class="question-grid"></div></div></div><div class="legend"><span><i class="answered-key"></i> Answered</span><span><i></i> Not answered</span><span><i class="flag-key"></i> Flagged for review</span></div><div class="exam-actions"><button id="finishButton" class="btn gold" type="button">Submit examination</button><button id="saveExitButton" class="btn secondary" type="button">Save & exit</button></div></div></aside></div>
+    </section>
+
+    <section id="resultScreen" class="hidden"><div class="intro"><div><p class="eyebrow">Attempt saved on this device</p><h1>Exam <em>submitted.</em></h1><p class="intro-copy">Your answers have been saved locally. Download the submission file and follow your school’s approved hand-in or sync instructions.</p></div><span class="privacy-chip">No answer key in this file</span></div><div id="resultNotice" class="notice show"></div><section class="panel"><div class="panel-head"><div><h2 id="resultTitle">Submission</h2><p id="resultStudent"></p></div><span class="review-status">Saved locally</span></div><div class="panel-body"><div id="resultSummary" class="file-card"></div><div class="progress"><i id="completionBar" style="width:0%"></i></div><div id="resultReview" class="review-list"></div><div class="finish-actions"><button id="exportButton" class="btn" type="button">Download answer file (.json)</button><button id="returnButton" class="btn secondary" type="button">Return to exam list</button></div><p class="small-note">The exported file contains the attempt ID, answers and local timestamps, but no correct answers. Scoring and online synchronization are not enabled in this runner version.</p></div></section></section>
+    <p class="footnote">Princeton Schools · Offline CBT is available after installing the app and storing an exam package on this device. Do not share student answer files publicly.</p>
+  </main>
+
+  <div id="pinDialog" class="dialog-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="pinTitle"><form id="pinForm" class="dialog"><p class="eyebrow">Local device access</p><h2 id="pinTitle">Protect this exam package.</h2><p>Set a 6-digit access PIN for this device. It helps prevent accidental access on a shared computer; it is not a replacement for invigilation.</p><label class="field">Create a 6-digit PIN<input id="pinInput" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="new-password" required></label><label class="field">Confirm PIN<input id="pinConfirm" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="new-password" required></label><div id="pinError" class="notice error" role="alert"></div><div class="dialog-actions"><button class="btn" type="submit">Save package</button></div></form></div>
+  <div id="unlockDialog" class="dialog-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="unlockTitle"><form id="unlockForm" class="dialog"><p class="eyebrow">Local device access</p><h2 id="unlockTitle">Enter your PIN.</h2><p id="unlockCaption">Enter the local PIN to continue your exam.</p><label class="field">6-digit device PIN<input id="unlockPin" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="current-password" required></label><div id="unlockError" class="notice error" role="alert"></div><div class="dialog-actions"><button class="btn" type="submit">Continue</button></div></form></div>
+  <script>
+  (() => {
+    "use strict";
+    const STORE_KEY = "princeton-offline-cbt-v1";
+    const $ = (id) => document.getElementById(id);
+    const storage = { data: null, selected: null, timer: null, pendingImport: null, unlockPurpose: "open" };
+    const esc = (value) => String(value ?? "").replace(/[&<>\"']/g, (ch) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'\"':"&quot;","'":"&#39;"}[ch]));
+    function readStore() { try { const value = JSON.parse(localStorage.getItem(STORE_KEY) || "null"); return value && Array.isArray(value.packages) ? value : { packages: [] }; } catch { return { packages: [] }; } }
+    function saveStore() { try { localStorage.setItem(STORE_KEY, JSON.stringify(storage.data)); return true; } catch { showNotice("This browser’s local storage is full or unavailable. Remove an old package or use another device before starting.", true); return false; } }
+    function showNotice(text, isError = false, target = "notice") { const element = $(target); element.textContent = text; element.className = `notice show${isError ? " error" : ""}`; window.setTimeout(() => element.classList.remove("show"), 8000); }
+    function randomId() { return crypto.randomUUID ? crypto.randomUUID() : `attempt-${Date.now()}-${Math.random().toString(16).slice(2)}`; }
+    async function hashPin(pin, salt) { if (globalThis.crypto?.subtle) { const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(pin), "PBKDF2", false, ["deriveBits"]); const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", salt: new TextEncoder().encode(salt), iterations: 100000, hash: "SHA-256" }, key, 256); return Array.from(new Uint8Array(bits)).map((byte) => byte.toString(16).padStart(2,"0")).join(""); } let hash=2166136261; for (const character of `${salt}:${pin}`) { hash ^= character.charCodeAt(0); hash = Math.imul(hash,16777619); } return `local-only:${(hash>>>0).toString(16)}`; }
+    function normalizePackage(raw) {
+      if (!raw || raw.format !== "princeton-schools-offline-cbt" || raw.version !== 1 || !raw.exam || !Array.isArray(raw.questions) || raw.questions.length < 1 || raw.questions.length > 250) throw new Error("This is not a valid Princeton CBT package, or it contains no questions.");
+      const exam = {
+        id: String(raw.exam.id || "").slice(0,100),
+        title: String(raw.exam.title || "").trim().slice(0,180),
+        subject: String(raw.exam.subject || "Assessment").trim().slice(0,100),
+        campus: String(raw.exam.campus || "Princeton Schools").trim().slice(0,120),
+        durationMinutes: Number(raw.exam.durationMinutes),
+        instructions: String(raw.exam.instructions || "Read each question carefully.").trim().slice(0,2000),
+        allowResume: raw.exam.allowResume !== false,
+      };
+      if (!exam.title || !Number.isInteger(exam.durationMinutes) || exam.durationMinutes < 1 || exam.durationMinutes > 300) throw new Error("The package needs a title and a duration between 1 and 300 minutes.");
+      const student = { fullName: String(raw.student?.fullName || "Student").trim().slice(0,180), admissionNumber: String(raw.student?.admissionNumber || "").trim().slice(0,60) };
+      const ids = new Set();
+      const questions = raw.questions.map((question, index) => {
+        const id = String(question.id || `q-${index + 1}`).slice(0,100);
+        if (ids.has(id)) throw new Error("Question IDs must be unique in an exam package.");
+        ids.add(id);
+        const type = ["multiple_choice","true_false","theory"].includes(question.type) ? question.type : "multiple_choice";
+        const prompt = String(question.prompt || "").trim().slice(0,8000);
+        if (!prompt) throw new Error(`Question ${index + 1} is missing its prompt.`);
+        let options = Array.isArray(question.options) ? question.options.slice(0,12).map((option, optionIndex) => ({ id:String(option.id || String.fromCharCode(65 + optionIndex)).slice(0,32), text:String(option.text || "").trim().slice(0,1000) })).filter((option) => option.text) : [];
+        if (type === "true_false") options = [{id:"true",text:"True"},{id:"false",text:"False"}];
+        if (type === "multiple_choice" && options.length < 2) throw new Error(`Multiple-choice question ${index + 1} needs at least two options.`);
+        return { id, type, prompt, marks: Math.max(0, Math.min(100, Number(question.marks) || 1)), options, imageData: typeof question.imageData === "string" && question.imageData.startsWith("data:image/") && question.imageData.length < 250_000 ? question.imageData : "" };
+      });
+      return { id: randomId(), exam, student, questions, pinSalt:"", pinHash:"", attempt:null, importedAt:new Date().toISOString(), signedPackage: typeof raw.signature === "string" ? raw.signature : "" };
+    }
+    function activePackage() { return storage.data.packages.find((item) => item.id === storage.selected) || null; }
+    function answeredCount(item) { return item.questions.reduce((total, question) => total + (item.attempt?.answers?.[question.id] !== undefined && item.attempt.answers[question.id] !== "" ? 1 : 0), 0); }
+    function setScreen(name) { $("homeScreen").classList.toggle("hidden", name !== "home"); $("examScreen").classList.toggle("hidden", name !== "exam"); $("resultScreen").classList.toggle("hidden", name !== "result"); }
+    function renderHome() {
+      setScreen("home");
+      const list = $("examList"); list.innerHTML = "";
+      const packages = storage.data.packages;
+      $("examListPanel").classList.toggle("hidden", packages.length === 0);
+      if (!packages.length) return;
+      for (const item of packages) {
+        const lockedAttempt = item.attempt?.status === "in_progress" && !item.exam.allowResume;
+        const attemptLabel = item.attempt?.status === "submitted" ? "Submitted · export available" : lockedAttempt ? "Interrupted · invigilator required" : item.attempt?.status === "in_progress" ? "Attempt in progress · resume" : "Ready to begin";
+        const buttonLabel = item.attempt?.status === "submitted" ? "View submission" : lockedAttempt ? "Exam locked" : item.attempt?.status === "in_progress" ? "Resume exam" : "Read instructions";
+        const card = document.createElement("article"); card.className = "exam-card";
+        card.innerHTML = `<h3>${esc(item.exam.title)}</h3><p>${esc(item.exam.subject)} · ${esc(item.exam.campus)}</p><div class="exam-meta"><span class="tag">${item.questions.length} questions</span><span class="tag">${item.exam.durationMinutes} minutes</span><span class="tag">${esc(item.student.fullName)}</span></div><div class="exam-card__actions"><small>${esc(attemptLabel)}</small><button class="btn" type="button" data-open="${esc(item.id)}" ${lockedAttempt ? "disabled" : ""}>${buttonLabel}</button></div>`;
+        list.appendChild(card);
+      }
+      list.querySelectorAll("[data-open]").forEach((button) => button.addEventListener("click", () => beginUnlock(button.getAttribute("data-open"), "open")));
+    }
+    function beginUnlock(id, purpose) {
+      storage.selected = id; storage.unlockPurpose = purpose;
+      const item = activePackage(); if (!item) return;
+      if (item.attempt?.status === "in_progress" && !item.exam.allowResume) { showNotice("This package does not allow an interrupted attempt to resume. Ask the invigilator for assistance.", true); return; }
+      if (!item.pinHash) { $("pinDialog").classList.remove("hidden"); $("pinInput").focus(); return; }
+      $("unlockCaption").textContent = purpose === "start" ? "Enter the device PIN to start this prepared examination." : item.attempt?.status === "submitted" ? "Enter the device PIN to open the saved submission." : "Enter the device PIN to continue this exam.";
+      $("unlockDialog").classList.remove("hidden"); $("unlockPin").focus();
+    }
+    function showExam() {
+      const item = activePackage(); if (!item) return renderHome();
+      if (item.attempt?.status === "submitted") return showResult();
+      if (!item.attempt && storage.unlockPurpose === "start") {
+        const now = Date.now();
+        item.attempt = { attemptId:randomId(), status:"in_progress", startedAt:new Date(now).toISOString(), submittedAt:null, remainingSeconds:item.exam.durationMinutes * 60, lastTickAt:now, answers:{}, flagged:[] };
+        saveStore();
+      }
+      if (!item.attempt) {
+        $("homeScreen").classList.remove("hidden"); $("examScreen").classList.add("hidden");
+        $("examDivision").textContent = `${item.exam.campus} · Offline assessment`;
+        $("examTitle").textContent = item.exam.title;
+        $("examInstructions").textContent = item.exam.instructions;
+        $("studentChip").textContent = item.student.fullName + (item.student.admissionNumber ? ` · ${item.student.admissionNumber}` : "");
+        $("subjectTitle").textContent = item.exam.subject;
+        $("questionProgress").textContent = `${item.questions.length} questions · ${item.exam.durationMinutes} minutes`;
+        $("questionHost").innerHTML = `<div class="review-card"><h3>Before you begin</h3><p>${esc(item.exam.instructions)}</p><p>Time allowed: <strong>${item.exam.durationMinutes} minutes</strong>.</p><p>Your progress saves automatically on this device. ${item.exam.allowResume ? "You may resume this attempt if the browser closes." : "If this browser closes, the school may require an invigilator to help you continue."}</p><div class="finish-actions"><button id="startExamButton" class="btn" type="button">Start examination</button><button id="backExamButton" class="btn secondary" type="button">Back to exam list</button></div></div>`;
+        $("startExamButton").addEventListener("click", () => { const now = Date.now(); item.attempt = { attemptId:randomId(), status:"in_progress", startedAt:new Date(now).toISOString(), submittedAt:null, remainingSeconds:item.exam.durationMinutes * 60, lastTickAt:now, answers:{}, flagged:[] }; storage.unlockPurpose="resume"; saveStore(); showExam(); });
+        $("backExamButton").addEventListener("click", renderHome);
+        setScreen("exam");
+        $("timer").textContent = `${String(item.exam.durationMinutes).padStart(2,"0")}:00`;
+        $("questionGrid").innerHTML = "";
+        ["previousButton","flagButton","nextButton","finishButton","saveExitButton"].forEach((id) => $(id).disabled = true);
+        return;
+      }
+      setScreen("exam");
+      const elapsed = Math.max(0, Math.floor((Date.now() - item.attempt.lastTickAt) / 1000));
+      if (elapsed > 0) item.attempt.remainingSeconds = Math.max(0, item.attempt.remainingSeconds - elapsed);
+      item.attempt.lastTickAt = Date.now(); saveStore();
+      item.attempt.currentQuestion = Math.max(0,Math.min(item.attempt.currentQuestion || 0,item.questions.length-1));
+      ["previousButton","flagButton","nextButton","finishButton","saveExitButton"].forEach((id) => $(id).disabled = false);
+      $("examDivision").textContent = `${item.exam.campus} · Offline assessment`;
+      $("examTitle").textContent = item.exam.title;
+      $("examInstructions").textContent = item.exam.instructions;
+      $("studentChip").textContent = item.student.fullName + (item.student.admissionNumber ? ` · ${item.student.admissionNumber}` : "");
+      $("subjectTitle").textContent = item.exam.subject;
+      if (item.attempt.remainingSeconds <= 0) return submitAttempt(true);
+      renderQuestion(); startTimer();
+    }
+    function renderQuestion() {
+      const item = activePackage(); if (!item?.attempt) return;
+      const attempt = item.attempt; const index = attempt.currentQuestion; const question = item.questions[index];
+      $("questionProgress").textContent = `Question ${index+1} of ${item.questions.length} · ${question.marks} mark${question.marks === 1 ? "" : "s"}`;
+      $("questionHost").innerHTML = `<div class="question-kicker"><span>QUESTION <strong>${String(index+1).padStart(2,"0")}</strong></span><span>${question.type === "theory" ? "Written response" : question.type === "true_false" ? "True or false" : "Multiple choice"}</span></div><h2 class="question-title">${esc(question.prompt)}</h2>${question.imageData ? `<img class="question-image" src="${esc(question.imageData)}" alt="Question illustration">` : ""}<div id="answerArea"></div>`;
+      const area = $("answerArea"); const saved = attempt.answers[question.id] ?? "";
+      if (question.type === "theory") {
+        const textarea = document.createElement("textarea"); textarea.className="theory-answer"; textarea.maxLength=10000; textarea.placeholder="Write your answer here…"; textarea.value=typeof saved === "string" ? saved : "";
+        textarea.addEventListener("input", () => saveAnswer(question.id,textarea.value)); area.appendChild(textarea);
+      } else {
+        const current = Array.isArray(saved) ? saved[0] : saved;
+        const options = document.createElement("div"); options.className="options";
+        for (const option of question.options) {
+          const label=document.createElement("label"); label.className=`option${current===option.id?" selected":""}`;
+          const input=document.createElement("input"); input.type="radio"; input.name=`answer-${question.id}`; input.value=option.id; input.checked=current===option.id;
+          input.addEventListener("change",()=>{ saveAnswer(question.id,option.id); renderQuestion(); });
+          const span=document.createElement("span"); span.textContent=option.text; label.append(input,span); options.appendChild(label);
+        }
+        area.appendChild(options);
+      }
+      $("previousButton").disabled=index===0; $("nextButton").disabled=index===item.questions.length-1;
+      $("flagButton").textContent=attempt.flagged.includes(question.id)?"⚑ Remove flag":"⚑ Flag for review";
+      renderQuestionGrid();
+    }
+    function saveAnswer(questionId,value) {
+      const item=activePackage(); if(!item?.attempt)return;
+      item.attempt.answers[questionId]=value; item.attempt.lastTickAt=Date.now(); saveStore();
+      $("saveState").textContent="Saved just now"; $("saveState").className="sync-label";
+      renderQuestionGrid();
+    }
+    function renderQuestionGrid() {
+      const item=activePackage(); if(!item?.attempt)return;
+      const grid=$("questionGrid");grid.innerHTML="";
+      item.questions.forEach((question,index)=>{
+        const button=document.createElement("button");button.type="button";button.className="number-btn";
+        if(index===item.attempt.currentQuestion)button.classList.add("current");
+        if(item.attempt.answers[question.id]!==undefined&&item.attempt.answers[question.id]!=="")button.classList.add("answered");
+        if(item.attempt.flagged.includes(question.id))button.classList.add("flagged");
+        button.textContent=String(index+1);button.setAttribute("aria-label",`Question ${index+1}${button.classList.contains("answered")?", answered":""}${button.classList.contains("flagged")?", flagged for review":""}`);
+        button.addEventListener("click",()=>{item.attempt.currentQuestion=index;saveStore();renderQuestion();});grid.appendChild(button);
+      });
+    }
+    function startTimer() {
+      if(storage.timer)clearInterval(storage.timer);
+      storage.timer=window.setInterval(()=>{
+        const item=activePackage();if(!item?.attempt||item.attempt.status!=="in_progress")return;
+        const now=Date.now();const elapsed=Math.max(1,Math.floor((now-item.attempt.lastTickAt)/1000));
+        item.attempt.remainingSeconds=Math.max(0,item.attempt.remainingSeconds-elapsed);item.attempt.lastTickAt=now;saveStore();
+        const s=item.attempt.remainingSeconds;$("timer").textContent=`${String(Math.floor(s/60)).padStart(2,"0")}:${String(s%60).padStart(2,"0")}`;
+        $("timer").parentElement.classList.toggle("danger",s<=300);
+        if(s===0)submitAttempt(true);
+      },1000);
+    }
+    function stopTimer(){if(storage.timer){clearInterval(storage.timer);storage.timer=null;}}
+    function submitAttempt(automatic=false) {
+      const item=activePackage();if(!item?.attempt||item.attempt.status!=="in_progress")return;
+      if(!automatic&&!window.confirm("Submit this examination? You will not be able to change answers after submission."))return;
+      stopTimer();item.attempt.status="submitted";item.attempt.submittedAt=new Date().toISOString();item.attempt.remainingSeconds=Math.max(0,item.attempt.remainingSeconds);saveStore();showResult(automatic);
+    }
+    function showResult(automatic=false) {
+      const item=activePackage();if(!item?.attempt)return renderHome();setScreen("result");
+      $("resultTitle").textContent=item.exam.title;$("resultStudent").textContent=`${item.student.fullName}${item.student.admissionNumber?` · ${item.student.admissionNumber}`:""} · Attempt ${item.attempt.attemptId}`;
+      $("resultNotice").textContent=automatic?"Time expired. The attempt was submitted automatically and saved on this device.":"The attempt has been saved on this device. Correct answers and scores are not stored in the student package.";
+      const total=item.questions.reduce((sum,q)=>sum+q.marks,0);const count=answeredCount(item);const remaining=item.questions.length-count;
+      $("resultSummary").innerHTML=`<div><strong>${count} / ${item.questions.length} answered</strong><small>${remaining} unanswered · ${total} marks available · Awaiting school grading</small></div><span class="review-status">${esc(item.attempt.status)}</span>`;
+      $("completionBar").style.width=`${Math.round(count/item.questions.length*100)}%`;
+      const review=$("resultReview");review.innerHTML="";
+      item.questions.forEach((question,index)=>{const result=document.createElement("div");result.className="review-item";const title=document.createElement("strong");title.textContent=`${index+1}. ${question.prompt}`;const answer=document.createElement("span");const value=item.attempt.answers[question.id];if(value===undefined||value==="")answer.textContent="No answer recorded";else if(question.type==="theory")answer.textContent=String(value);else{const id=Array.isArray(value)?value[0]:value;answer.textContent=question.options.find(o=>o.id===id)?.text||"Answer selected";}result.append(title,answer);review.appendChild(result);});
+    }
+    function exportAttempt() {
+      const item=activePackage();if(!item?.attempt)return;
+      const output={format:"princeton-schools-offline-submission",version:1,attemptId:item.attempt.attemptId,exam:{id:item.exam.id,title:item.exam.title,subject:item.exam.subject},student:item.student,startedAt:item.attempt.startedAt,submittedAt:item.attempt.submittedAt,answers:item.attempt.answers,flagged:item.attempt.flagged,answerCount:answeredCount(item),questionCount:item.questions.length,localOnly:true};
+      const blob=new Blob([JSON.stringify(output,null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const link=document.createElement("a");link.href=url;link.download=`cbt-submission-${item.exam.id||"exam"}-${item.student.admissionNumber||"student"}.json`;document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);
+    }
+    function unlockAttempt() {const item=activePackage();if(!item)return;storage.unlockPurpose=item.attempt?.status==="submitted"?"open":item.attempt?"resume":"open";beginUnlock(item.id,storage.unlockPurpose);}
+    $("packageInput").addEventListener("change",async(event)=>{
+      const file=event.target.files?.[0];if(!file)return;
+      try{
+        if(file.size>3_000_000)throw new Error("The exam package is larger than 3 MB so it can fit safely in browser storage.");
+        const raw=JSON.parse(await file.text());const item=normalizePackage(raw);
+        const existing=storage.data.packages.find((entry)=>entry.exam.id&&entry.exam.id===item.exam.id&&entry.student.admissionNumber===item.student.admissionNumber);
+        if(existing){storage.selected=existing.id;showNotice("This package is already saved on this device. Enter its PIN to continue.");renderHome();unlockAttempt();}
+        else{storage.pendingImport=item;$("pinDialog").classList.remove("hidden");$("pinInput").focus();}
+      }catch(error){showNotice(error instanceof Error?error.message:"Could not read this exam package.",true);}
+      event.target.value="";
+    });
+    $("pinForm").addEventListener("submit",async(event)=>{
+      event.preventDefault();const item=storage.pendingImport;const pin=$("pinInput").value;const confirm=$("pinConfirm").value;
+      if(!item)return; if(!/^\d{6}$/.test(pin)||pin!==confirm){$("pinError").textContent="Enter matching six-digit PINs.";$("pinError").classList.add("show");return;}
+      item.pinSalt=randomId();item.pinHash=await hashPin(pin,item.pinSalt);storage.data.packages.push(item);storage.selected=item.id;storage.pendingImport=null;saveStore();$("pinDialog").classList.add("hidden");$("pinForm").reset();showNotice("Exam package saved to this device. Answers autosave as you work.");renderHome();
+    });
+    $("unlockForm").addEventListener("submit",async(event)=>{
+      event.preventDefault();const item=activePackage();if(!item)return;const pin=$("unlockPin").value;const hash=await hashPin(pin,item.pinSalt);
+      if(hash!==item.pinHash){$("unlockError").textContent="That PIN did not match. Try again.";$("unlockError").classList.add("show");return;}
+      $("unlockDialog").classList.add("hidden");$("unlockForm").reset();storage.unlockPurpose=item.attempt?.status==="in_progress"?"resume":"open";
+      if(item.attempt?.status==="submitted")showResult();else showExam();
+    });
+    $("previousButton").addEventListener("click",()=>{const item=activePackage();if(item?.attempt){item.attempt.currentQuestion=Math.max(0,item.attempt.currentQuestion-1);saveStore();renderQuestion();}});
+    $("nextButton").addEventListener("click",()=>{const item=activePackage();if(item?.attempt){item.attempt.currentQuestion=Math.min(item.questions.length-1,item.attempt.currentQuestion+1);saveStore();renderQuestion();}});
+    $("flagButton").addEventListener("click",()=>{const item=activePackage();if(!item?.attempt)return;const id=item.questions[item.attempt.currentQuestion].id;item.attempt.flagged=item.attempt.flagged.includes(id)?item.attempt.flagged.filter((value)=>value!==id):[...item.attempt.flagged,id];saveStore();renderQuestion();});
+    $("finishButton").addEventListener("click",()=>submitAttempt(false));
+    $("saveExitButton").addEventListener("click",()=>{const item=activePackage();if(!item)return;if(item.exam.allowResume){stopTimer();item.attempt.lastTickAt=Date.now();saveStore();renderHome();showNotice("Your attempt is saved. Enter your device PIN to resume.");}else{showNotice("This package does not permit saving and resuming. Ask the invigilator before exiting.",true,"examNotice");}});
+    $("exportButton").addEventListener("click",exportAttempt);
+    $("returnButton").addEventListener("click",renderHome);
+    $("clearPackages").addEventListener("click",()=>{if(!window.confirm("Remove every exam package and local attempt from this device? This cannot be undone."))return;storage.data={packages:[]};storage.selected=null;saveStore();renderHome();showNotice("Local exam packages removed.");});
+    function updateConnection(){const online=navigator.onLine;const c=$("connection");c.classList.toggle("offline",!online);c.querySelector("span").textContent=online?"Online · local save active":"Offline · local save active";}
+    window.addEventListener("online",updateConnection);window.addEventListener("offline",updateConnection);window.addEventListener("beforeunload",()=>{const item=activePackage();if(item?.attempt?.status==="in_progress"){item.attempt.lastTickAt=Date.now();saveStore();}});
+    storage.data=readStore();updateConnection();renderHome();
+    const unfinished=storage.data.packages.find((item)=>item.attempt?.status==="in_progress"&&item.exam.allowResume);
+    const interrupted=storage.data.packages.find((item)=>item.attempt?.status==="in_progress"&&!item.exam.allowResume);
+    if(unfinished){storage.selected=unfinished.id;window.setTimeout(()=>{showNotice("An unfinished attempt is saved on this device. Enter its PIN to resume.");beginUnlock(unfinished.id,"resume");},250);}
+    else if(interrupted){storage.selected=interrupted.id;showNotice("An attempt was interrupted, but this package does not permit resume. Ask the invigilator for assistance.",true);}
+  })();
+  </script>
+</body>
+</html>
