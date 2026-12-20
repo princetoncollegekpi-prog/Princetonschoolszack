@@ -1,6 +1,13 @@
--- Apply after the additive Drizzle schema has been pushed to Supabase Postgres.
+-- Run 202607060000_initial_schema.sql first.
 -- This migration enables row-level security for direct Supabase API access.
 -- The application server must still apply the same campus filters to Drizzle queries.
+
+do $$
+begin
+  if to_regclass('public.profiles') is null then
+    raise exception 'Application tables are missing. Run supabase/migrations/202607060000_initial_schema.sql before this RLS migration.';
+  end if;
+end $$;
 
 create or replace function public.is_school_super_admin()
 returns boolean
