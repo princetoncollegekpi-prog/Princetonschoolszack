@@ -3,11 +3,13 @@ import { db } from "@/db";
 import { announcements, schoolEvents } from "@/db/schema";
 import { SchoolHome } from "@/components/school-home";
 import { ensureDefaultCampuses } from "@/lib/default-campuses";
+import { getHeroSlides, getSiteContent } from "@/lib/site-content";
 
 export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
   const campuses = await ensureDefaultCampuses();
+  const [site, slides] = await Promise.all([getSiteContent(), getHeroSlides()]);
   const [noticeRows, eventRows] = await Promise.all([
     db.select({ id: announcements.id, title: announcements.title, body: announcements.body, createdAt: announcements.createdAt, campusId: announcements.campusId })
       .from(announcements).where(eq(announcements.published, true)).orderBy(desc(announcements.publishedAt)).limit(3),
@@ -18,6 +20,7 @@ export default async function HomePage() {
 
   return (
     <SchoolHome
+      content={{ ...site, slides }}
       campuses={campuses.map((campus) => ({ slug: campus.slug, name: campus.name, division: campus.division, description: campus.description, address: campus.address }))}
       notices={noticeRows.map((notice) => ({ ...notice, createdAt: notice.createdAt.toISOString(), campusName: notice.campusId ? campusNames.get(notice.campusId) ?? null : null }))}
       events={eventRows.map((event) => ({ ...event, startsAt: event.startsAt.toISOString(), campusName: event.campusId ? campusNames.get(event.campusId) ?? null : null }))}

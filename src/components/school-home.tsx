@@ -1,26 +1,26 @@
 import Link from "next/link";
 import { AdmissionsForm } from "@/components/admissions-form";
 import { HeroCarousel } from "@/components/hero-carousel";
-import { SchoolMark, SchoolWordmark } from "@/components/school-mark";
+import { SchoolCrest, SchoolWordmark } from "@/components/school-mark";
+import type { HeroSlide, Overview, PagePhotos } from "@/lib/site-content";
 import { SiteHeader } from "@/components/site-header";
 
 type CampusTile = { slug: string; name: string; division: string; description: string; address: string };
 type Notice = { id: string; title: string; body: string; createdAt: string; campusName: string | null };
 type Event = { id: string; title: string; summary: string; startsAt: string; location: string | null; campusName: string | null };
 
-const campusImages: Record<string, string> = {
-  nursery: "https://images.pexels.com/photos/5905488/pexels-photo-5905488.jpeg?auto=compress&cs=tinysrgb&fit=crop&h=760&w=1000",
-  primary: "https://images.pexels.com/photos/8617839/pexels-photo-8617839.jpeg?auto=compress&cs=tinysrgb&fit=crop&h=760&w=1000",
-  college: "https://images.pexels.com/photos/5905554/pexels-photo-5905554.jpeg?auto=compress&cs=tinysrgb&fit=crop&h=760&w=1000",
-};
-
 function Arrow() { return <span aria-hidden="true">↗</span>; }
 
-export function SchoolHome({ campuses, notices, events }: { campuses: CampusTile[]; notices: Notice[]; events: Event[] }) {
+type HomeContent = { logoUrl: string; overview: Overview; photos: PagePhotos; campusImages: Record<string, string>; slides: HeroSlide[] };
+
+const photoStyle = (url: string, overlay: string) => (url ? { backgroundImage: `${overlay}url("${url}")` } : undefined);
+
+export function SchoolHome({ campuses, notices, events, content }: { campuses: CampusTile[]; notices: Notice[]; events: Event[]; content: HomeContent }) {
+  const { overview, photos, campusImages, logoUrl } = content;
   return (
     <main>
       <div id="top" />
-      <HeroCarousel />
+      <HeroCarousel slides={content.slides} />
       <SiteHeader />
 
       <section className="heritage-strip" aria-label="Our school">
@@ -34,16 +34,16 @@ export function SchoolHome({ campuses, notices, events }: { campuses: CampusTile
       <section className="section about-section" id="about">
         <div className="page-width about-grid">
           <div className="about-visual">
-            <div className="about-visual__photo" role="img" aria-label="A teacher supporting students as they learn" />
-            <div className="about-visual__crest"><SchoolMark className="about-visual__mark" /><span>THE SPIRIT<br />OF ACHIEVEMENT</span></div>
+            <div className="about-visual__photo" role="img" aria-label="A teacher supporting students as they learn" style={photoStyle(overview.imageUrl, "linear-gradient(180deg, rgba(13,30,68,.04), rgba(20,33,51,.17)), ")} />
+            <div className="about-visual__crest"><SchoolCrest logoUrl={logoUrl} className="about-visual__mark" /><span>THE SPIRIT<br />OF ACHIEVEMENT</span></div>
             <div className="about-visual__caption"><span>01 / 03</span><span>A community with purpose</span></div>
           </div>
           <div className="about-copy">
-            <p className="eyebrow eyebrow--burgundy"><span className="eyebrow__line" />Welcome to Princeton</p>
-            <h2>Good beginnings.<br /><em>Great possibilities.</em></h2>
-            <p className="about-copy__lead">For more than four decades, Princeton Schools has been a place for children to learn, find their confidence and discover what they can achieve.</p>
-            <p>We believe education is more than a collection of lessons. It is the steady work of nurturing thoughtful, capable people—one encouraging teacher, one new idea and one brave next step at a time.</p>
-            <div className="about-signoff"><span className="about-signoff__rule" /><span><strong>The Princeton Schools community</strong><small>Learning together since 1983</small></span></div>
+            <p className="eyebrow eyebrow--burgundy"><span className="eyebrow__line" />{overview.eyebrow}</p>
+            <h2>{overview.headingMain}<br /><em>{overview.headingAccent}</em></h2>
+            <p className="about-copy__lead">{overview.lead}</p>
+            <p>{overview.body}</p>
+            <div className="about-signoff"><span className="about-signoff__rule" /><span><strong>{overview.signoff}</strong><small>{overview.signoffNote}</small></span></div>
             <Link className="text-link" href="/academics">Our approach to learning <Arrow /></Link>
           </div>
         </div>
@@ -58,7 +58,7 @@ export function SchoolHome({ campuses, notices, events }: { campuses: CampusTile
           <div className="campus-grid">
             {campuses.map((campus, index) => (
               <article className="campus-card" key={campus.slug}>
-                <div className="campus-card__photo" role="img" aria-label={`${campus.name} learning community; illustrative photography`} style={{ backgroundImage: `linear-gradient(0deg, rgba(16,29,55,.72), transparent 75%), url("${campusImages[campus.slug] ?? campusImages.college}")` }}>
+                <div className="campus-card__photo" role="img" aria-label={`${campus.name} learning community`} style={{ backgroundImage: `linear-gradient(0deg, rgba(16,29,55,.72), transparent 75%), url("${campusImages[campus.slug] ?? campusImages.college}")` }}>
                   <span className="campus-card__number">0{index + 1}</span>
                   <span className="campus-card__division">{campus.division}</span>
                 </div>
@@ -93,7 +93,7 @@ export function SchoolHome({ campuses, notices, events }: { campuses: CampusTile
         <div className="page-width learning-grid">
           <div className="learning-copy"><p className="eyebrow eyebrow--burgundy"><span className="eyebrow__line" />More than a classroom</p><h2>Learning grows<br />when we <em>belong.</em></h2></div>
           <div className="learning-detail"><p>Our school brings children, families and educators together around a shared purpose: helping every learner make meaningful progress.</p><div className="learning-detail__line" /><p>We value partnership with parents, steady communication and an environment where a student can be known as an individual—not just a name on a class list.</p><Link href="/contact" className="text-link">Come and meet us <Arrow /></Link></div>
-          <div className="learning-image" role="img" aria-label="Children learning together; illustrative photography" />
+          <div className="learning-image" role="img" aria-label="Children learning together" style={photoStyle(photos.learning, "linear-gradient(0deg, rgba(13,38,78,.1), transparent), ")} />
         </div>
       </section>
 
@@ -114,15 +114,15 @@ export function SchoolHome({ campuses, notices, events }: { campuses: CampusTile
         </div>
       </section>
 
-      <section className="photo-story" aria-label="Illustrative school-life photography">
+      <section className="photo-story" aria-label="School-life photography">
         <div className="photo-story__heading page-width"><p className="eyebrow eyebrow--gold"><span className="eyebrow__line" />A place to discover</p><h2>Big ideas begin<br /><em>with a first step.</em></h2><Link href="/admissions" className="button button--gold">Take that first step <Arrow /></Link></div>
-        <div className="photo-story__collage"><div className="photo-story__image photo-story__image--one" /><div className="photo-story__image photo-story__image--two" /><div className="photo-story__image photo-story__image--three" /></div>
-        <p className="photo-story__note">Illustrative photography · Princeton campus photographs can be added through the school content manager.</p>
+        <div className="photo-story__collage"><div className="photo-story__image photo-story__image--one" style={photoStyle(photos.collageOne, "")} /><div className="photo-story__image photo-story__image--two" style={photoStyle(photos.collageTwo, "")} /><div className="photo-story__image photo-story__image--three" style={photoStyle(photos.collageThree, "")} /></div>
+        
       </section>
 
       <section className="section partnership-section">
         <div className="page-width partnership-card">
-          <div className="partnership-card__crest"><SchoolMark /></div>
+          <div className="partnership-card__crest"><SchoolCrest logoUrl={logoUrl} /></div>
           <div><p className="eyebrow eyebrow--gold"><span className="eyebrow__line" />A partnership with purpose</p><h2>Every great school journey begins with a conversation.</h2><p>Share what you are looking for. Our admissions team will connect you with the right campus.</p></div>
           <Link className="button button--gold" href="/admissions">Talk to admissions <Arrow /></Link>
         </div>

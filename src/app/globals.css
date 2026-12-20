@@ -935,3 +935,45 @@ img, svg { display: block; }
   .student-slip__details p { font-size: 8pt !important; }
   .student-slip__details h3 { font-size: 8.5pt !important; }
 }
+
+/* Uploaded school logo (replaces the built-in crest when set from the admin dashboard). */
+.school-logo-image { display: block; object-fit: contain; }
+.partnership-card__crest .school-logo-image { width: 53px; height: 53px; }
+
+/* Website content manager + record photos */
+.site-admin { display: grid; gap: 22px; }
+.site-admin__tabs { display: flex; flex-wrap: wrap; gap: 6px; border-bottom: 1px solid #e4e8ec; }
+.site-admin__tabs button { padding: 11px 15px; border: 0; border-bottom: 2px solid transparent; color: #6c7682; background: none; font-size: 11px; font-weight: 700; cursor: pointer; }
+.site-admin__tabs button[aria-selected="true"] { border-bottom-color: var(--burgundy); color: var(--burgundy); }
+.site-card { display: grid; gap: 14px; padding: 21px; border: 1px solid #e6e9ed; background: white; box-shadow: 0 6px 20px rgba(25,39,57,.035); }
+.site-card h3 { margin: 0; color: var(--navy); font-family: Georgia, serif; font-size: 20px; font-weight: 500; }
+.site-card > p, .site-hint { margin: 0; color: #77808b; font-size: 10px; line-height: 1.6; }
+.site-card .form-grid { grid-template-columns: 1fr 1fr; }
+.site-card textarea, .site-card input, .site-card select { width: 100%; }
+.image-field { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.image-field__preview { display: grid; place-items: center; width: 150px; height: 96px; overflow: hidden; border: 1px dashed #cfd6de; color: #9aa3ad; background: #f6f7f8 center / cover no-repeat; font-size: 9px; text-align: center; }
+.image-field__preview--logo { width: 96px; height: 96px; background-size: contain; }
+.image-field__actions { display: flex; flex-direction: column; gap: 7px; }
+.image-field__actions small { color: #8b949e; font-size: 8px; }
+.image-field__row { display: flex; gap: 8px; }
+.mini-button { padding: 7px 10px; border: 1px solid #d9dfe6; color: var(--navy); background: white; font-size: 9px; font-weight: 750; cursor: pointer; }
+.mini-button:hover:not(:disabled) { border-color: var(--navy); }
+.mini-button:disabled { opacity: .55; cursor: wait; }
+.mini-button--danger { color: #84223b; border-color: #efcfd6; }
+.photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
+.slide-list { display: grid; gap: 14px; }
+.slide-row { display: grid; grid-template-columns: 170px 1fr; gap: 16px; padding: 16px; border: 1px solid #e6e9ed; background: white; }
+.slide-row--off { opacity: .6; }
+.slide-row__footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; grid-column: 1 / -1; }
+.news-admin-list { display: grid; gap: 10px; }
+.news-admin-item { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; padding: 13px 15px; border: 1px solid #e6e9ed; background: white; }
+.news-admin-item strong { display: block; color: var(--navy); font-size: 12px; }
+.news-admin-item small { display: block; margin-top: 3px; color: #8b949e; font-size: 9px; }
+.news-admin-item__actions { display: flex; gap: 6px; flex: none; }
+.news-status { display: inline-block; margin-left: 6px; padding: 2px 6px; border-radius: 9px; font-size: 8px; font-weight: 800; background: #e8f3ee; color: #286a50; }
+.news-status--draft { background: #f4efe3; color: #8d6f24; }
+.record-avatar { display: grid; place-items: center; width: 38px; height: 38px; flex: none; overflow: hidden; border-radius: 50%; color: white; background: #2c4d85; font-size: 11px; font-weight: 700; }
+.record-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.record-person { display: flex; align-items: center; gap: 10px; }
+.record-person > div strong, .record-person > div small { display: block; }
+@media (max-width: 720px) { .slide-row { grid-template-columns: 1fr; } .site-card .form-grid { grid-template-columns: 1fr; } }

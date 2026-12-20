@@ -1,4 +1,5 @@
 import type { SVGProps } from "react";
+import { getSiteContent } from "@/lib/site-content";
 
 export function SchoolMark({ className, ...props }: SVGProps<SVGSVGElement>) {
   return (
@@ -17,10 +18,18 @@ export function SchoolMark({ className, ...props }: SVGProps<SVGSVGElement>) {
   );
 }
 
-export function SchoolWordmark({ compact = false }: { compact?: boolean }) {
+/** Shows the uploaded school logo when one is set, otherwise the built-in crest. */
+export function SchoolCrest({ logoUrl, className, ...props }: { logoUrl?: string } & SVGProps<SVGSVGElement>) {
+  // eslint-disable-next-line @next/next/no-img-element
+  if (logoUrl) return <img className={`${className ?? ""} school-logo-image`.trim()} src={logoUrl} alt="" />;
+  return <SchoolMark className={className} {...props} />;
+}
+
+export async function SchoolWordmark({ compact = false }: { compact?: boolean }) {
+  const { logoUrl } = await getSiteContent();
   return (
     <span className="school-wordmark">
-      <SchoolMark className={compact ? "school-wordmark__crest school-wordmark__crest--small" : "school-wordmark__crest"} />
+      <SchoolCrest logoUrl={logoUrl} className={compact ? "school-wordmark__crest school-wordmark__crest--small" : "school-wordmark__crest"} />
       <span className="school-wordmark__copy">
         <span className="school-wordmark__name">Princeton</span>
         <span className="school-wordmark__tag">SCHOOLS <span>· EST. 1983</span></span>

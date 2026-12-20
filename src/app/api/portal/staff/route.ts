@@ -21,7 +21,7 @@ async function authorize(request: NextRequest) {
 export async function GET(request: NextRequest) {
   const identity = await authorize(request);
   if (!identity) return NextResponse.json({ error: "Authorised campus administrator access is required." }, { status: 403 });
-  const rows = await db.select({ id: staff.id, staffNumber: staff.staffNumber, fullName: staff.fullName, contactEmail: staff.contactEmail, contactPhone: staff.contactPhone, department: staff.department, designation: staff.designation, employmentDate: staff.employmentDate, active: staff.active, profileId: staff.profileId })
+  const rows = await db.select({ id: staff.id, staffNumber: staff.staffNumber, fullName: staff.fullName, contactEmail: staff.contactEmail, contactPhone: staff.contactPhone, department: staff.department, designation: staff.designation, employmentDate: staff.employmentDate, active: staff.active, profileId: staff.profileId, photographUrl: staff.photographUrl })
     .from(staff).where(eq(staff.campusId, identity.campus!.id)).orderBy(asc(staff.fullName), asc(staff.staffNumber)).limit(1000);
   return NextResponse.json({ staff: rows });
 }
