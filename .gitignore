@@ -1,7 +1,26 @@
+
+# Dependencies
 node_modules/
+
+# Build files
 .next/
-.env.local
+out/
+dist/
+
+# Environment secrets
 .env
-.env.production
+.env.*
+!.env.example
+!.env.lan.example
+
+# Local CBT secrets and data
 tools/lan-cbt/.env.lan
 tools/lan-cbt/data/
+tools/lan-cbt/backups/
+
+# Logs
+*.log
+
+# Local operating system files
+.DS_Store
+Thumbs.db
