@@ -5,11 +5,11 @@ import { useRef, useState } from "react";
 type Overview = { eyebrow: string; headingMain: string; headingAccent: string; lead: string; body: string; signoff: string; signoffNote: string; imageUrl: string };
 type Photos = { learning: string; collageOne: string; collageTwo: string; collageThree: string };
 type Slide = { id: string; imageUrl: string; altText: string; eyebrow: string | null; headline: string; caption: string | null; sortOrder: number; active: boolean };
-type Notice = { id: string; campusId: string | null; title: string; body: string; published: boolean; createdAt: string };
-type EventItem = { id: string; campusId: string | null; title: string; summary: string; startsAt: string; location: string | null; published: boolean };
+type Notice = { id: string; campusId: string | null; imageUrl: string | null; title: string; body: string; published: boolean; createdAt: string };
+type EventItem = { id: string; campusId: string | null; imageUrl: string | null; title: string; summary: string; startsAt: string; location: string | null; published: boolean };
 type CampusOption = { id: string; slug: string; name: string };
 export type WebsiteManagerProps = {
-  logoUrl: string; overview: Overview; photos: Photos; campusImages: Record<string, string>;
+  logoUrl: string; overview: Overview; photos: Photos; campusImages: Record<string, string>; academicsImages: Record<string, string>;
   slides: Slide[]; announcements: Notice[]; events: EventItem[]; campuses: CampusOption[];
 };
 
@@ -20,7 +20,7 @@ async function api<T>(url: string, method: string, body?: unknown): Promise<T> {
   return result;
 }
 
-function ImageField({ label, value, onChange, folder, logo = false, hint }: { label: string; value: string; onChange: (url: string) => void; folder: string; logo?: boolean; hint?: string }) {
+function ImageField({ label, value, onChange, folder, logo = false, hint, emptyLabel = "Default image", removeLabel = "Use default" }: { label: string; value: string; onChange: (url: string) => void; folder: string; logo?: boolean; hint?: string; emptyLabel?: string; removeLabel?: string }) {
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -44,11 +44,11 @@ function ImageField({ label, value, onChange, folder, logo = false, hint }: { la
     <div className="field field--wide">
       <span>{label}</span>
       <div className="image-field">
-        <div className={logo ? "image-field__preview image-field__preview--logo" : "image-field__preview"} style={value ? { backgroundImage: `url("${value}")` } : undefined}>{value ? "" : "Default image"}</div>
+        <div className={logo ? "image-field__preview image-field__preview--logo" : "image-field__preview"} style={value ? { backgroundImage: `url("${value}")` } : undefined}>{value ? "" : emptyLabel}</div>
         <div className="image-field__actions">
           <div className="image-field__row">
             <button type="button" className="mini-button" disabled={busy} onClick={() => input.current?.click()}>{busy ? "Uploading…" : value ? "Replace image" : "Upload image"}</button>
-            {value && <button type="button" className="mini-button mini-button--danger" disabled={busy} onClick={() => onChange("")}>Use default</button>}
+            {value && <button type="button" className="mini-button mini-button--danger" disabled={busy} onClick={() => onChange("")}>{removeLabel}</button>}
           </div>
           <small>{hint ?? "JPG, PNG or WebP · max 4 MB"}</small>
           {error && <small role="alert" style={{ color: "#84223b" }}>{error}</small>}
@@ -127,10 +127,11 @@ function SlideEditor({ slide, onSaved, onDeleted, onMove }: { slide: Slide; onSa
   </article>;
 }
 
-function ImagesTab({ initialSlides, photos: initialPhotos, campusImages: initialCampusImages, campuses }: { initialSlides: Slide[]; photos: Photos; campusImages: Record<string, string>; campuses: CampusOption[] }) {
+function ImagesTab({ initialSlides, photos: initialPhotos, campusImages: initialCampusImages, academicsImages: initialAcademics, campuses }: { initialSlides: Slide[]; photos: Photos; campusImages: Record<string, string>; academicsImages: Record<string, string>; campuses: CampusOption[] }) {
   const [slides, setSlides] = useState([...initialSlides].sort((a, b) => a.sortOrder - b.sortOrder));
   const [photos, setPhotos] = useState(initialPhotos);
   const [campusImages, setCampusImages] = useState(initialCampusImages);
+  const [academicsImages, setAcademicsImages] = useState(initialAcademics);
   const [fresh, setFresh] = useState({ imageUrl: "", headline: "", eyebrow: "", caption: "" });
   const addStatus = useStatus(); const photoStatus = useStatus(); const orderStatus = useStatus();
 
@@ -162,23 +163,24 @@ function ImagesTab({ initialSlides, photos: initialPhotos, campusImages: initial
       <div className="student-form-actions"><span /><button type="button" className="button button--burgundy" disabled={addStatus.busy} onClick={() => void addStatus.run(async () => { const result = await api<{ slide: Slide }>("/api/admin/slides", "POST", { ...fresh, altText: fresh.headline }); setSlides((items) => [...items, result.slide]); setFresh({ imageUrl: "", headline: "", eyebrow: "", caption: "" }); return "Slide added to the home page."; })}>{addStatus.busy ? "Adding…" : "Add slide"}</button></div>
     </section>
     <section className="site-card">
-      <div><p className="eyebrow eyebrow--burgundy"><span className="eyebrow__line" />Photographs</p><h3>Other home page images</h3></div>
+      <div><p className="eyebrow eyebrow--burgundy"><span className="eyebrow__line" />Photographs</p><h3>Campus, Academics and other page images</h3></div>
       <p>“Use default” puts the original stock photograph back.</p>
       {photoStatus.banner}
       <div className="photo-grid">
         {campuses.map((campus) => <ImageField key={campus.slug} label={`${campus.name} card photo`} value={campusImages[campus.slug] ?? ""} folder="campuses" onChange={(url) => setCampusImages((current) => ({ ...current, [campus.slug]: url }))} />)}
+        {campuses.map((campus) => <ImageField key={`a-${campus.slug}`} label={`Academics page — ${campus.name} photo`} value={academicsImages[campus.slug] ?? ""} folder="campuses" hint="Shown on the large card on the Academics page · max 4 MB" onChange={(url) => setAcademicsImages((current) => ({ ...current, [campus.slug]: url }))} />)}
         <ImageField label="“More than a classroom” photo" value={photos.learning} folder="photos" onChange={(url) => setPhotos((current) => ({ ...current, learning: url }))} />
         <ImageField label="Photo collage — large (left)" value={photos.collageOne} folder="photos" onChange={(url) => setPhotos((current) => ({ ...current, collageOne: url }))} />
         <ImageField label="Photo collage — top right" value={photos.collageTwo} folder="photos" onChange={(url) => setPhotos((current) => ({ ...current, collageTwo: url }))} />
         <ImageField label="Photo collage — bottom right" value={photos.collageThree} folder="photos" onChange={(url) => setPhotos((current) => ({ ...current, collageThree: url }))} />
       </div>
-      <div className="student-form-actions"><span /><button type="button" className="button button--burgundy" disabled={photoStatus.busy} onClick={() => void photoStatus.run(async () => { await Promise.all([api("/api/admin/site-content", "PUT", { key: "site.photos", value: photos }), api("/api/admin/site-content", "PUT", { key: "site.campusImages", value: campusImages })]); return "Home page photographs saved."; })}>{photoStatus.busy ? "Saving…" : "Save photographs"}</button></div>
+      <div className="student-form-actions"><span /><button type="button" className="button button--burgundy" disabled={photoStatus.busy} onClick={() => void photoStatus.run(async () => { await Promise.all([api("/api/admin/site-content", "PUT", { key: "site.photos", value: photos }), api("/api/admin/site-content", "PUT", { key: "site.campusImages", value: campusImages }), api("/api/admin/site-content", "PUT", { key: "site.academicsImages", value: academicsImages })]); return "Home page photographs saved."; })}>{photoStatus.busy ? "Saving…" : "Save photographs"}</button></div>
     </section>
   </>;
 }
 
 const toLocalInput = (iso: string) => { const date = new Date(iso); const pad = (value: number) => String(value).padStart(2, "0"); return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`; };
-const blankNews = { kind: "announcement" as "announcement" | "event", id: "", title: "", body: "", summary: "", location: "", startsAt: "", campusId: "", published: true };
+const blankNews = { kind: "announcement" as "announcement" | "event", id: "", imageUrl: "", title: "", body: "", summary: "", location: "", startsAt: "", campusId: "", published: true };
 
 function NewsTab({ announcements: initialNotices, events: initialEvents, campuses }: { announcements: Notice[]; events: EventItem[]; campuses: CampusOption[] }) {
   const [notices, setNotices] = useState(initialNotices);
@@ -190,7 +192,7 @@ function NewsTab({ announcements: initialNotices, events: initialEvents, campuse
 
   async function save() {
     await status.run(async () => {
-      const common = { kind: form.kind, title: form.title, campusId: form.campusId, published: form.published };
+      const common = { kind: form.kind, title: form.title, campusId: form.campusId, published: form.published, imageUrl: form.imageUrl };
       if (form.kind === "announcement") {
         const payload = { ...common, body: form.body };
         const result = editing ? await api<{ announcement: Notice }>("/api/admin/news", "PATCH", { ...payload, id: form.id }) : await api<{ announcement: Notice }>("/api/admin/news", "POST", payload);
@@ -219,6 +221,7 @@ function NewsTab({ announcements: initialNotices, events: initialEvents, campuse
         <label className="field"><span>Type</span><select value={form.kind} disabled={editing} onChange={(event) => setForm((current) => ({ ...current, kind: event.target.value as "announcement" | "event" }))}><option value="announcement">News / announcement</option><option value="event">Upcoming event</option></select></label>
         <label className="field"><span>Shown for</span><select value={form.campusId} onChange={(event) => setForm((current) => ({ ...current, campusId: event.target.value }))}><option value="">Whole school</option>{campuses.map((campus) => <option key={campus.id} value={campus.id}>{campus.name}</option>)}</select></label>
         <label className="field field--wide"><span>Title <b>*</b></span><input value={form.title} maxLength={180} onChange={(event) => setForm((current) => ({ ...current, title: event.target.value }))} /></label>
+        <ImageField label="Picture (optional)" value={form.imageUrl} folder="news" emptyLabel="No picture" removeLabel="Remove picture" hint="Optional · JPG, PNG or WebP · max 4 MB" onChange={(url) => setForm((current) => ({ ...current, imageUrl: url }))} />
         {form.kind === "announcement"
           ? <label className="field field--wide"><span>Message <b>*</b></span><textarea rows={5} maxLength={8000} value={form.body} onChange={(event) => setForm((current) => ({ ...current, body: event.target.value }))} /></label>
           : <>
@@ -236,11 +239,11 @@ function NewsTab({ announcements: initialNotices, events: initialEvents, campuse
     <section className="site-card">
       <div><p className="eyebrow eyebrow--burgundy"><span className="eyebrow__line" />News</p><h3>Announcements ({notices.length})</h3></div>
       {listStatus.banner}
-      <div className="news-admin-list">{notices.length ? notices.map((item) => <article className="news-admin-item" key={item.id}><div><strong>{item.title}<span className={item.published ? "news-status" : "news-status news-status--draft"}>{item.published ? "Published" : "Draft"}</span></strong><small>{campusName(item.campusId)} · {new Date(item.createdAt).toLocaleDateString("en-NG", { day: "numeric", month: "short", year: "numeric" })}</small></div><div className="news-admin-item__actions"><button type="button" className="mini-button" onClick={() => { setForm({ ...blankNews, kind: "announcement", id: item.id, title: item.title, body: item.body, campusId: item.campusId ?? "", published: item.published }); window.scrollTo({ top: 0, behavior: "smooth" }); }}>Edit</button><button type="button" className="mini-button" onClick={() => togglePublish("announcement", item.id, !item.published)}>{item.published ? "Unpublish" : "Publish"}</button><button type="button" className="mini-button mini-button--danger" onClick={() => remove("announcement", item.id)}>Delete</button></div></article>) : <p className="site-hint">No announcements yet.</p>}</div>
+      <div className="news-admin-list">{notices.length ? notices.map((item) => <article className="news-admin-item" key={item.id}><div><strong>{item.title}<span className={item.published ? "news-status" : "news-status news-status--draft"}>{item.published ? "Published" : "Draft"}</span></strong><small>{campusName(item.campusId)} · {new Date(item.createdAt).toLocaleDateString("en-NG", { day: "numeric", month: "short", year: "numeric" })}</small></div><div className="news-admin-item__actions"><button type="button" className="mini-button" onClick={() => { setForm({ ...blankNews, kind: "announcement", id: item.id, imageUrl: item.imageUrl ?? "", title: item.title, body: item.body, campusId: item.campusId ?? "", published: item.published }); window.scrollTo({ top: 0, behavior: "smooth" }); }}>Edit</button><button type="button" className="mini-button" onClick={() => togglePublish("announcement", item.id, !item.published)}>{item.published ? "Unpublish" : "Publish"}</button><button type="button" className="mini-button mini-button--danger" onClick={() => remove("announcement", item.id)}>Delete</button></div></article>) : <p className="site-hint">No announcements yet.</p>}</div>
     </section>
     <section className="site-card">
       <div><p className="eyebrow eyebrow--burgundy"><span className="eyebrow__line" />Calendar</p><h3>Events ({events.length})</h3></div>
-      <div className="news-admin-list">{events.length ? events.map((item) => <article className="news-admin-item" key={item.id}><div><strong>{item.title}<span className={item.published ? "news-status" : "news-status news-status--draft"}>{item.published ? "Published" : "Draft"}</span></strong><small>{campusName(item.campusId)} · {new Date(item.startsAt).toLocaleString("en-NG", { dateStyle: "medium", timeStyle: "short" })}</small></div><div className="news-admin-item__actions"><button type="button" className="mini-button" onClick={() => { setForm({ ...blankNews, kind: "event", id: item.id, title: item.title, summary: item.summary, location: item.location ?? "", startsAt: toLocalInput(item.startsAt), campusId: item.campusId ?? "", published: item.published }); window.scrollTo({ top: 0, behavior: "smooth" }); }}>Edit</button><button type="button" className="mini-button" onClick={() => togglePublish("event", item.id, !item.published)}>{item.published ? "Unpublish" : "Publish"}</button><button type="button" className="mini-button mini-button--danger" onClick={() => remove("event", item.id)}>Delete</button></div></article>) : <p className="site-hint">No events yet.</p>}</div>
+      <div className="news-admin-list">{events.length ? events.map((item) => <article className="news-admin-item" key={item.id}><div><strong>{item.title}<span className={item.published ? "news-status" : "news-status news-status--draft"}>{item.published ? "Published" : "Draft"}</span></strong><small>{campusName(item.campusId)} · {new Date(item.startsAt).toLocaleString("en-NG", { dateStyle: "medium", timeStyle: "short" })}</small></div><div className="news-admin-item__actions"><button type="button" className="mini-button" onClick={() => { setForm({ ...blankNews, kind: "event", id: item.id, imageUrl: item.imageUrl ?? "", title: item.title, summary: item.summary, location: item.location ?? "", startsAt: toLocalInput(item.startsAt), campusId: item.campusId ?? "", published: item.published }); window.scrollTo({ top: 0, behavior: "smooth" }); }}>Edit</button><button type="button" className="mini-button" onClick={() => togglePublish("event", item.id, !item.published)}>{item.published ? "Unpublish" : "Publish"}</button><button type="button" className="mini-button mini-button--danger" onClick={() => remove("event", item.id)}>Delete</button></div></article>) : <p className="site-hint">No events yet.</p>}</div>
     </section>
   </>;
 }
@@ -251,7 +254,7 @@ export function WebsiteManager(props: WebsiteManagerProps) {
   return <div className="site-admin">
     <div className="site-admin__tabs" role="tablist" aria-label="Website sections">{tabs.map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>{label}</button>)}</div>
     {tab === "identity" && <IdentityTab logoUrl={props.logoUrl} overview={props.overview} />}
-    {tab === "images" && <ImagesTab initialSlides={props.slides} photos={props.photos} campusImages={props.campusImages} campuses={props.campuses} />}
+    {tab === "images" && <ImagesTab initialSlides={props.slides} photos={props.photos} campusImages={props.campusImages} academicsImages={props.academicsImages} campuses={props.campuses} />}
     {tab === "news" && <NewsTab announcements={props.announcements} events={props.events} campuses={props.campuses} />}
   </div>;
 }

@@ -977,3 +977,19 @@ img, svg { display: block; }
 .record-person { display: flex; align-items: center; gap: 10px; }
 .record-person > div strong, .record-person > div small { display: block; }
 @media (max-width: 720px) { .slide-row { grid-template-columns: 1fr; } .site-card .form-grid { grid-template-columns: 1fr; } }
+
+/* Academics stage cards: large, image-led */
+.public-card-grid--stages { gap: 24px; }
+.public-info-card--stage { display: flex; flex-direction: column; padding: 0; overflow: hidden; transition: transform .25s ease, box-shadow .25s ease; }
+.public-info-card--stage:hover { transform: translateY(-4px); box-shadow: 0 18px 44px rgba(24,31,42,.12); }
+.public-info-card__photo { position: relative; min-height: 300px; background: #dfe5ee center / cover no-repeat; }
+.public-info-card__photo .public-info-card__number { position: absolute; top: 18px; left: 18px; margin: 0; color: var(--burgundy); background: white; }
+.public-info-card__body { display: flex; flex: 1; flex-direction: column; align-items: flex-start; padding: 28px 28px 32px; }
+.public-info-card__body h2 { font-size: 34px; }
+.public-info-card__body p { flex: 1; font-size: 13px; }
+.public-prose-card__photo { height: 240px; margin: -26px -26px 22px; background: #dfe5ee center / cover no-repeat; }
+.news-page-image { height: 190px; margin-bottom: 12px; background: #dfe5ee center / cover no-repeat; }
+.notice-card__image { height: 170px; margin-bottom: 11px; background: #dfe5ee center / cover no-repeat; }
+.event-card__image { height: 130px; margin-bottom: 10px; background: #dfe5ee center / cover no-repeat; }
+.event-card > div:last-child { min-width: 0; flex: 1; }
+@media (max-width: 860px) { .public-info-card__photo { min-height: 240px; } }

@@ -3,6 +3,7 @@ import { desc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { announcements, auditLogs, campuses, schoolEvents } from "@/db/schema";
 import { isUuid, requireSuperAdmin, text } from "@/lib/admin-guard";
+import { cleanImageUrl } from "@/lib/storage";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -42,13 +43,13 @@ export async function POST(request: NextRequest) {
   if (body.kind === "announcement") {
     const content = text(body.body, 8000);
     if (content.length < 3) return bad("Write the announcement text.");
-    const [row] = await db.insert(announcements).values({ campusId: campus.id, title, body: content, audience: "all", published, publishedAt: published ? new Date() : null, createdBy: identity.profile.id }).returning();
+    const [row] = await db.insert(announcements).values({ campusId: campus.id, title, body: content, imageUrl: cleanImageUrl(body.imageUrl) || null, audience: "all", published, publishedAt: published ? new Date() : null, createdBy: identity.profile.id }).returning();
     await db.insert(auditLogs).values({ actorProfileId: identity.profile.id, campusId: campus.id, action: "announcement_created", entityType: "announcement", entityId: row.id, metadata: { title, published } });
     return NextResponse.json({ ok: true, announcement: row }, { status: 201 });
   }
   const startsAt = new Date(String(body.startsAt ?? ""));
   if (Number.isNaN(startsAt.getTime())) return bad("Choose a valid event date and time.");
-  const [row] = await db.insert(schoolEvents).values({ campusId: campus.id, title, summary: text(body.summary, 2000), startsAt, location: text(body.location, 180) || null, published, createdBy: identity.profile.id }).returning();
+  const [row] = await db.insert(schoolEvents).values({ campusId: campus.id, title, summary: text(body.summary, 2000), imageUrl: cleanImageUrl(body.imageUrl) || null, startsAt, location: text(body.location, 180) || null, published, createdBy: identity.profile.id }).returning();
   await db.insert(auditLogs).values({ actorProfileId: identity.profile.id, campusId: campus.id, action: "event_created", entityType: "school_event", entityId: row.id, metadata: { title, published } });
   return NextResponse.json({ ok: true, event: row }, { status: 201 });
 }
@@ -69,6 +70,7 @@ export async function PATCH(request: NextRequest) {
     if (body.title !== undefined) { const title = text(body.title, 180); if (title.length < 3) return bad("Enter a title of at least 3 characters."); updates.title = title; }
     if (body.body !== undefined) { const content = text(body.body, 8000); if (content.length < 3) return bad("Write the announcement text."); updates.body = content; }
     if (campus) updates.campusId = campus.id;
+    if (body.imageUrl !== undefined) updates.imageUrl = cleanImageUrl(body.imageUrl) || null;
     if (body.published !== undefined) { if (typeof body.published !== "boolean") return bad("Published must be true or false."); updates.published = body.published; if (body.published && !current.publishedAt) updates.publishedAt = new Date(); }
     if (!Object.keys(updates).length) return bad("There is nothing to update.", 400);
     const [row] = await db.update(announcements).set(updates).where(eq(announcements.id, body.id)).returning();
@@ -81,6 +83,7 @@ export async function PATCH(request: NextRequest) {
   if (body.location !== undefined) updates.location = text(body.location, 180) || null;
   if (body.startsAt !== undefined) { const startsAt = new Date(String(body.startsAt)); if (Number.isNaN(startsAt.getTime())) return bad("Choose a valid event date and time."); updates.startsAt = startsAt; }
   if (campus) updates.campusId = campus.id;
+  if (body.imageUrl !== undefined) updates.imageUrl = cleanImageUrl(body.imageUrl) || null;
   if (body.published !== undefined) { if (typeof body.published !== "boolean") return bad("Published must be true or false."); updates.published = body.published; }
   if (!Object.keys(updates).length) return bad("There is nothing to update.", 400);
   const [row] = await db.update(schoolEvents).set(updates).where(eq(schoolEvents.id, body.id)).returning();

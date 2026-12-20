@@ -6,8 +6,8 @@ import type { HeroSlide, Overview, PagePhotos } from "@/lib/site-content";
 import { SiteHeader } from "@/components/site-header";
 
 type CampusTile = { slug: string; name: string; division: string; description: string; address: string };
-type Notice = { id: string; title: string; body: string; createdAt: string; campusName: string | null };
-type Event = { id: string; title: string; summary: string; startsAt: string; location: string | null; campusName: string | null };
+type Notice = { id: string; imageUrl: string | null; title: string; body: string; createdAt: string; campusName: string | null };
+type Event = { id: string; imageUrl: string | null; title: string; summary: string; startsAt: string; location: string | null; campusName: string | null };
 
 function Arrow() { return <span aria-hidden="true">↗</span>; }
 
@@ -105,10 +105,10 @@ export function SchoolHome({ campuses, notices, events, content }: { campuses: C
           </div>
           <div className="life-grid">
             <div className="life-column"><div className="life-column__heading"><h3>Latest news</h3><span>{notices.length.toString().padStart(2, "0")} notices</span></div>
-              {notices.length ? notices.map((notice) => <article className="notice-card" key={notice.id}><div className="notice-card__meta"><span>{notice.campusName ?? "Princeton Schools"}</span><time dateTime={notice.createdAt}>{new Date(notice.createdAt).toLocaleDateString("en-NG", { day: "numeric", month: "short", year: "numeric" })}</time></div><h4>{notice.title}</h4><p>{notice.body.length > 200 ? `${notice.body.slice(0, 200)}…` : notice.body}</p></article>) : <div className="empty-public"><span className="empty-public__mark">✳</span><strong>Fresh news is on its way.</strong><p>When a school announcement is published, it will be shared here.</p></div>}
+              {notices.length ? notices.map((notice) => <article className="notice-card" key={notice.id}>{notice.imageUrl && <div className="notice-card__image" role="img" aria-label={notice.title} style={{ backgroundImage: `url("${notice.imageUrl}")` }} />}<div className="notice-card__meta"><span>{notice.campusName ?? "Princeton Schools"}</span><time dateTime={notice.createdAt}>{new Date(notice.createdAt).toLocaleDateString("en-NG", { day: "numeric", month: "short", year: "numeric" })}</time></div><h4>{notice.title}</h4><p>{notice.body.length > 200 ? `${notice.body.slice(0, 200)}…` : notice.body}</p></article>) : <div className="empty-public"><span className="empty-public__mark">✳</span><strong>Fresh news is on its way.</strong><p>When a school announcement is published, it will be shared here.</p></div>}
             </div>
             <div className="life-column"><div className="life-column__heading"><h3>Upcoming events</h3><span>{events.length.toString().padStart(2, "0")} dates</span></div>
-              {events.length ? events.map((event) => <article className="event-card" key={event.id}><div className="event-card__date"><span>{new Date(event.startsAt).toLocaleDateString("en-NG", { month: "short" }).toUpperCase()}</span><strong>{new Date(event.startsAt).toLocaleDateString("en-NG", { day: "2-digit" })}</strong></div><div><p className="event-card__meta">{event.campusName ?? "All campuses"}{event.location ? ` · ${event.location}` : ""}</p><h4>{event.title}</h4><p>{event.summary}</p></div></article>) : <div className="empty-public"><span className="empty-public__mark">◷</span><strong>Nothing scheduled just yet.</strong><p>Published school dates will be listed here as soon as they are available.</p></div>}
+              {events.length ? events.map((event) => <article className="event-card" key={event.id}><div className="event-card__date"><span>{new Date(event.startsAt).toLocaleDateString("en-NG", { month: "short" }).toUpperCase()}</span><strong>{new Date(event.startsAt).toLocaleDateString("en-NG", { day: "2-digit" })}</strong></div><div>{event.imageUrl && <div className="event-card__image" role="img" aria-label={event.title} style={{ backgroundImage: `url("${event.imageUrl}")` }} />}<p className="event-card__meta">{event.campusName ?? "All campuses"}{event.location ? ` · ${event.location}` : ""}</p><h4>{event.title}</h4><p>{event.summary}</p></div></article>) : <div className="empty-public"><span className="empty-public__mark">◷</span><strong>Nothing scheduled just yet.</strong><p>Published school dates will be listed here as soon as they are available.</p></div>}
             </div>
           </div>
         </div>

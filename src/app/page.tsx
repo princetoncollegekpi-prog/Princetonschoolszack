@@ -11,9 +11,9 @@ export default async function HomePage() {
   const campuses = await ensureDefaultCampuses();
   const [site, slides] = await Promise.all([getSiteContent(), getHeroSlides()]);
   const [noticeRows, eventRows] = await Promise.all([
-    db.select({ id: announcements.id, title: announcements.title, body: announcements.body, createdAt: announcements.createdAt, campusId: announcements.campusId })
+    db.select({ id: announcements.id, title: announcements.title, body: announcements.body, imageUrl: announcements.imageUrl, createdAt: announcements.createdAt, campusId: announcements.campusId })
       .from(announcements).where(eq(announcements.published, true)).orderBy(desc(announcements.publishedAt)).limit(3),
-    db.select({ id: schoolEvents.id, title: schoolEvents.title, summary: schoolEvents.summary, startsAt: schoolEvents.startsAt, location: schoolEvents.location, campusId: schoolEvents.campusId })
+    db.select({ id: schoolEvents.id, title: schoolEvents.title, summary: schoolEvents.summary, imageUrl: schoolEvents.imageUrl, startsAt: schoolEvents.startsAt, location: schoolEvents.location, campusId: schoolEvents.campusId })
       .from(schoolEvents).where(and(eq(schoolEvents.published, true), gt(schoolEvents.startsAt, new Date()))).orderBy(asc(schoolEvents.startsAt)).limit(4),
   ]);
   const campusNames = new Map(campuses.map((campus) => [campus.id, campus.name]));

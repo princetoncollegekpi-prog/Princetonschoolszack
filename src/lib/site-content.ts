@@ -7,12 +7,12 @@ import { cleanImageUrl } from "@/lib/storage";
 
 const pexels = (id: number, size: string) => `https://images.pexels.com/photos/${id}/pexels-photo-${id}.jpeg?auto=compress&cs=tinysrgb&fit=crop&${size}`;
 
-export const CONTENT_KEYS = ["site.logo", "site.overview", "site.photos", "site.campusImages"] as const;
+export const CONTENT_KEYS = ["site.logo", "site.overview", "site.photos", "site.campusImages", "site.academicsImages"] as const;
 export type ContentKey = (typeof CONTENT_KEYS)[number];
 
 export type Overview = { eyebrow: string; headingMain: string; headingAccent: string; lead: string; body: string; signoff: string; signoffNote: string; imageUrl: string };
 export type PagePhotos = { learning: string; collageOne: string; collageTwo: string; collageThree: string };
-export type SiteContent = { logoUrl: string; overview: Overview; photos: PagePhotos; campusImages: Record<string, string> };
+export type SiteContent = { logoUrl: string; overview: Overview; photos: PagePhotos; campusImages: Record<string, string>; academicsImages: Record<string, string> };
 export type HeroSlide = { id: string; image: string; alt: string; eyebrow: string; title: string; copy: string };
 
 export const defaultOverview: Overview = {
@@ -57,16 +57,19 @@ export function normalizeContent(key: ContentKey, raw: unknown): Record<string, 
 }
 
 const loadSiteContent = cache(async (): Promise<SiteContent> => {
-  const fallback: SiteContent = { logoUrl: "", overview: defaultOverview, photos: defaultPhotos, campusImages: defaultCampusImages };
+  const fallback: SiteContent = { logoUrl: "", overview: defaultOverview, photos: defaultPhotos, campusImages: defaultCampusImages, academicsImages: defaultCampusImages };
   try {
     const rows = await db.select({ key: websiteContent.key, value: websiteContent.value }).from(websiteContent).where(inArray(websiteContent.key, [...CONTENT_KEYS]));
     const byKey = new Map(rows.map((row) => [row.key, row.value]));
     const get = (key: ContentKey) => normalizeContent(key, byKey.get(key));
+    const campusImages = { ...defaultCampusImages, ...(get("site.campusImages") as Record<string, string>) };
     return {
       logoUrl: String(get("site.logo").url ?? ""),
       overview: { ...defaultOverview, ...(get("site.overview") as Overview) },
       photos: { ...defaultPhotos, ...(get("site.photos") as PagePhotos) },
-      campusImages: { ...defaultCampusImages, ...(get("site.campusImages") as Record<string, string>) },
+      campusImages,
+      // Academics cards use their own picture when set, otherwise the campus card picture.
+      academicsImages: { ...campusImages, ...(get("site.academicsImages") as Record<string, string>) },
     };
   } catch (error) {
     console.error("Website content could not be loaded; showing defaults.", error);

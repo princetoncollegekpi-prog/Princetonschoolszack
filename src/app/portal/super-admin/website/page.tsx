@@ -36,9 +36,10 @@ export default async function SuperAdminWebsitePage() {
             overview={{ ...defaultOverview, ...(stored("site.overview") as Overview) }}
             photos={{ ...defaultPhotos, ...(stored("site.photos") as PagePhotos) }}
             campusImages={{ ...defaultCampusImages, ...(stored("site.campusImages") as Record<string, string>) }}
+            academicsImages={{ ...defaultCampusImages, ...(stored("site.campusImages") as Record<string, string>), ...(stored("site.academicsImages") as Record<string, string>) }}
             slides={slides.map((slide) => ({ id: slide.id, imageUrl: slide.imageUrl, altText: slide.altText, eyebrow: slide.eyebrow, headline: slide.headline, caption: slide.caption, sortOrder: slide.sortOrder, active: slide.active }))}
-            announcements={notices.map((notice) => ({ id: notice.id, campusId: notice.campusId, title: notice.title, body: notice.body, published: notice.published, createdAt: notice.createdAt.toISOString() }))}
-            events={events.map((event) => ({ id: event.id, campusId: event.campusId, title: event.title, summary: event.summary, startsAt: event.startsAt.toISOString(), location: event.location, published: event.published }))}
+            announcements={notices.map((notice) => ({ id: notice.id, campusId: notice.campusId, title: notice.title, body: notice.body, imageUrl: notice.imageUrl, published: notice.published, createdAt: notice.createdAt.toISOString() }))}
+            events={events.map((event) => ({ id: event.id, campusId: event.campusId, title: event.title, summary: event.summary, imageUrl: event.imageUrl, startsAt: event.startsAt.toISOString(), location: event.location, published: event.published }))}
             campuses={campusRows}
           />
         </div>
