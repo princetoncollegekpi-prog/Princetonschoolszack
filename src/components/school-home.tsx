@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { AdmissionsForm } from "@/components/admissions-form";
+import { GalleryTile } from "@/components/gallery-tile";
 import { HeroCarousel } from "@/components/hero-carousel";
 import { SchoolCrest, SchoolWordmark } from "@/components/school-mark";
-import type { HeroSlide, Overview, PagePhotos } from "@/lib/site-content";
+import type { GalleryItem, HeroSlide, Overview, PagePhotos } from "@/lib/site-content";
 import { SiteHeader } from "@/components/site-header";
 
 type CampusTile = { slug: string; name: string; division: string; description: string; address: string };
@@ -11,7 +12,7 @@ type Event = { id: string; imageUrl: string | null; title: string; summary: stri
 
 function Arrow() { return <span aria-hidden="true">↗</span>; }
 
-type HomeContent = { logoUrl: string; overview: Overview; photos: PagePhotos; campusImages: Record<string, string>; slides: HeroSlide[] };
+type HomeContent = { logoUrl: string; overview: Overview; photos: PagePhotos; campusImages: Record<string, string>; slides: HeroSlide[]; gallery: GalleryItem[] };
 
 const photoStyle = (url: string, overlay: string) => (url ? { backgroundImage: `${overlay}url("${url}")` } : undefined);
 
@@ -114,6 +115,19 @@ export function SchoolHome({ campuses, notices, events, content }: { campuses: C
         </div>
       </section>
 
+      <section className="section gallery-section" id="gallery">
+        <div className="page-width">
+          <div className="section-heading section-heading--split">
+            <div><p className="eyebrow eyebrow--burgundy"><span className="eyebrow__line" />Moments at Princeton</p><h2>Our school, <em>in pictures.</em></h2></div>
+            <p>A glimpse of classroom discovery, friendships and everyday achievement across our campuses.</p>
+          </div>
+          <div className="gallery-grid gallery-grid--home">
+            {content.gallery.slice(0, 6).map((item, index) => <GalleryTile key={`${item.url}-${index}`} item={item} />)}
+          </div>
+          <Link className="text-link gallery-section__link" href="/gallery">View the full gallery <Arrow /></Link>
+        </div>
+      </section>
+
       <section className="photo-story" aria-label="School-life photography">
         <div className="photo-story__heading page-width"><p className="eyebrow eyebrow--gold"><span className="eyebrow__line" />A place to discover</p><h2>Big ideas begin<br /><em>with a first step.</em></h2><Link href="/admissions" className="button button--gold">Take that first step <Arrow /></Link></div>
         <div className="photo-story__collage"><div className="photo-story__image photo-story__image--one" style={photoStyle(photos.collageOne, "")} /><div className="photo-story__image photo-story__image--two" style={photoStyle(photos.collageTwo, "")} /><div className="photo-story__image photo-story__image--three" style={photoStyle(photos.collageThree, "")} /></div>
@@ -157,7 +171,7 @@ export function SchoolHome({ campuses, notices, events, content }: { campuses: C
       <footer className="site-footer">
         <div className="page-width site-footer__main">
           <div className="site-footer__brand"><Link href="/"><SchoolWordmark /></Link><p>Nurturing the spirit of achievement since 1983.</p><span className="site-footer__motto">Learn · Grow · Achieve</span></div>
-          <div className="site-footer__links"><h3>Explore</h3><Link href="/about">About us</Link><Link href="/campuses">Our campuses</Link><Link href="/academics">Academics</Link><Link href="/news">News & events</Link></div>
+          <div className="site-footer__links"><h3>Explore</h3><Link href="/about">About us</Link><Link href="/campuses">Our campuses</Link><Link href="/academics">Academics</Link><Link href="/news">News & events</Link><Link href="/gallery">Gallery</Link></div>
           <div className="site-footer__links"><h3>Get in touch</h3><Link href="/admissions">Admissions enquiry</Link><Link href="/portal">Parent & student portal</Link><Link href="https://maps.google.com/?q=9%2F33+Olatunde+Omole+Street%2C+Surulere%2C+Lagos" target="_blank" rel="noreferrer">Find us in Surulere</Link></div>
           <div className="site-footer__note"><span className="site-footer__gold-dot" /><p>One school community. Three pathways. A shared spirit of achievement.</p><Link href="/admissions" className="text-link text-link--light">Start an enquiry <Arrow /></Link></div>
         </div>

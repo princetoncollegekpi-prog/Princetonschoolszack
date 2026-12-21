@@ -35,4 +35,17 @@ describe("PUT /api/admin/site-content", () => {
     expect(response.status).toBe(200);
     expect((await response.json()).value).toEqual({ learning: "", collageOne: "https://cdn.test/one.jpg", collageTwo: "", collageThree: "" });
   });
+  it("keeps only safe gallery photos and trims captions", async () => {
+    getPortalIdentity.mockResolvedValue(admin);
+    db.transaction.mockResolvedValueOnce(undefined);
+    const response = await put({ key: "site.gallery", value: { items: [{ url: "https://cdn.test/a.jpg", caption: "  Sports day  " }, { url: "javascript:alert(1)", caption: "bad" }, "nope"] } });
+    expect(response.status).toBe(200);
+    expect((await response.json()).value).toEqual({ items: [{ type: "image", url: "https://cdn.test/a.jpg", caption: "Sports day" }] });
+  });
+  it("accepts YouTube links as gallery videos and rejects other video links", async () => {
+    getPortalIdentity.mockResolvedValue(admin);
+    db.transaction.mockResolvedValueOnce(undefined);
+    const response = await put({ key: "site.gallery", value: { items: [{ type: "video", url: "https://youtu.be/dQw4w9WgXcQ?si=abc", caption: "Concert" }, { type: "video", url: "https://evil.test/watch?v=dQw4w9WgXcQ" }, { type: "video", url: "https://www.youtube.com/shorts/aaaaaaaaaaa" }] } });
+    expect((await response.json()).value).toEqual({ items: [{ type: "video", url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ", caption: "Concert" }, { type: "video", url: "https://www.youtube.com/watch?v=aaaaaaaaaaa", caption: "" }] });
+  });
 });

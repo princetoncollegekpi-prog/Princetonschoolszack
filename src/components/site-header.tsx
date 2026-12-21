@@ -7,6 +7,7 @@ const navigation = [
   ["Admissions", "/admissions"],
   ["Academics", "/academics"],
   ["News & events", "/news"],
+  ["Gallery", "/gallery"],
   ["Contact", "/contact"],
 ] as const;
 

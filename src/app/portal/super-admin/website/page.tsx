@@ -4,7 +4,7 @@ import { WebsiteManager } from "@/components/website-manager";
 import { db } from "@/db";
 import { announcements, campuses, schoolEvents, websiteContent, websiteSlides } from "@/db/schema";
 import { getPortalIdentity } from "@/lib/portal-auth";
-import { CONTENT_KEYS, defaultCampusImages, defaultOverview, defaultPhotos, normalizeContent, type Overview, type PagePhotos } from "@/lib/site-content";
+import { CONTENT_KEYS, defaultCampusImages, defaultOverview, defaultPhotos, normalizeContent, type GalleryItem, type Overview, type PagePhotos } from "@/lib/site-content";
 import { SuperAdminShell } from "@/components/super-admin-shell";
 
 export const dynamic = "force-dynamic";
@@ -33,6 +33,7 @@ export default async function SuperAdminWebsitePage() {
             photos={{ ...defaultPhotos, ...(stored("site.photos") as PagePhotos) }}
             campusImages={{ ...defaultCampusImages, ...(stored("site.campusImages") as Record<string, string>) }}
             academicsImages={{ ...defaultCampusImages, ...(stored("site.campusImages") as Record<string, string>), ...(stored("site.academicsImages") as Record<string, string>) }}
+            gallery={(stored("site.gallery").items as GalleryItem[] | undefined) ?? []}
             slides={slides.map((slide) => ({ id: slide.id, imageUrl: slide.imageUrl, altText: slide.altText, eyebrow: slide.eyebrow, headline: slide.headline, caption: slide.caption, sortOrder: slide.sortOrder, active: slide.active }))}
             announcements={notices.map((notice) => ({ id: notice.id, campusId: notice.campusId, title: notice.title, body: notice.body, imageUrl: notice.imageUrl, published: notice.published, createdAt: notice.createdAt.toISOString() }))}
             events={events.map((event) => ({ id: event.id, campusId: event.campusId, title: event.title, summary: event.summary, imageUrl: event.imageUrl, startsAt: event.startsAt.toISOString(), location: event.location, published: event.published }))}

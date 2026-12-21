@@ -1,16 +1,18 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { youtubeId, youtubeThumbnail } from "@/lib/youtube";
 
 type Overview = { eyebrow: string; headingMain: string; headingAccent: string; lead: string; body: string; signoff: string; signoffNote: string; imageUrl: string };
 type Photos = { learning: string; collageOne: string; collageTwo: string; collageThree: string };
 type Slide = { id: string; imageUrl: string; altText: string; eyebrow: string | null; headline: string; caption: string | null; sortOrder: number; active: boolean };
 type Notice = { id: string; campusId: string | null; imageUrl: string | null; title: string; body: string; published: boolean; createdAt: string };
 type EventItem = { id: string; campusId: string | null; imageUrl: string | null; title: string; summary: string; startsAt: string; location: string | null; published: boolean };
+type GalleryEntry = { type: "image" | "video"; url: string; caption: string };
 type CampusOption = { id: string; slug: string; name: string };
 export type WebsiteManagerProps = {
   logoUrl: string; overview: Overview; photos: Photos; campusImages: Record<string, string>; academicsImages: Record<string, string>;
-  slides: Slide[]; announcements: Notice[]; events: EventItem[]; campuses: CampusOption[];
+  gallery: GalleryEntry[]; slides: Slide[]; announcements: Notice[]; events: EventItem[]; campuses: CampusOption[];
 };
 
 async function api<T>(url: string, method: string, body?: unknown): Promise<T> {
@@ -182,6 +184,42 @@ function ImagesTab({ initialSlides, photos: initialPhotos, campusImages: initial
 const toLocalInput = (iso: string) => { const date = new Date(iso); const pad = (value: number) => String(value).padStart(2, "0"); return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`; };
 const blankNews = { kind: "announcement" as "announcement" | "event", id: "", imageUrl: "", title: "", body: "", summary: "", location: "", startsAt: "", campusId: "", published: true };
 
+function GalleryTab({ gallery: initial }: { gallery: GalleryEntry[] }) {
+  const [items, setItems] = useState(initial);
+  const [fresh, setFresh] = useState<GalleryEntry>({ type: "image", url: "", caption: "" });
+  const freshId = fresh.type === "video" ? youtubeId(fresh.url) : "";
+  const freshReady = fresh.type === "video" ? Boolean(freshId) : Boolean(fresh.url);
+  const status = useStatus();
+  const save = (next: GalleryEntry[], done: string) => status.run(async () => { await api("/api/admin/site-content", "PUT", { key: "site.gallery", value: { items: next } }); setItems(next); return done; });
+  const move = (index: number, direction: -1 | 1) => { const target = index + direction; if (target < 0 || target >= items.length) return; const next = [...items]; [next[index], next[target]] = [next[target], next[index]]; void save(next, "Gallery order saved."); };
+  return <section className="site-card">
+    <div><p className="eyebrow eyebrow--burgundy"><span className="eyebrow__line" />Photo gallery</p><h3>Gallery photos & videos</h3></div>
+    <p>Photos and YouTube videos shown in the Gallery section of the home page (first six) and on the full Gallery page (up to 24). If you remove every photo, the default school photos come back automatically.</p>
+    {status.banner}
+    <div className="gallery-admin">
+      {items.map((item, index) => <article className="gallery-admin__item" key={`${item.url}-${index}`}>
+        <div className="image-field__preview" style={{ backgroundImage: `url("${item.type === "video" ? youtubeThumbnail(youtubeId(item.url)) : item.url}")`, width: "100%", height: 110 }}>{item.type === "video" ? <span className="gallery-admin__badge">▶ Video</span> : ""}</div>
+        <input aria-label={`Caption for photo ${index + 1}`} value={item.caption} maxLength={120} placeholder="Caption (optional)" onChange={(event) => setItems((current) => current.map((entry, position) => (position === index ? { ...entry, caption: event.target.value } : entry)))} />
+        <div className="image-field__row">
+          <button type="button" className="mini-button" disabled={status.busy} onClick={() => move(index, -1)} aria-label="Move photo earlier">↑</button>
+          <button type="button" className="mini-button" disabled={status.busy} onClick={() => move(index, 1)} aria-label="Move photo later">↓</button>
+          <button type="button" className="mini-button mini-button--danger" disabled={status.busy} onClick={() => { if (window.confirm("Remove this photo from the gallery?")) void save(items.filter((_, position) => position !== index), "Photo removed."); }}>Remove</button>
+        </div>
+      </article>)}
+    </div>
+    {items.length > 0 && <div className="student-form-actions"><span /><button type="button" className="button button--burgundy" disabled={status.busy} onClick={() => void save(items, "Captions saved.")}>{status.busy ? "Saving…" : "Save captions"}</button></div>}
+    <h3 style={{ marginTop: 18 }}>Add a photo or video</h3>
+    <div className="form-grid">
+      <div className="field field--wide"><span>Type</span><div className="image-field__row"><button type="button" className={fresh.type === "image" ? "button button--burgundy" : "mini-button"} onClick={() => setFresh({ type: "image", url: "", caption: fresh.caption })}>Photo</button><button type="button" className={fresh.type === "video" ? "button button--burgundy" : "mini-button"} onClick={() => setFresh({ type: "video", url: "", caption: fresh.caption })}>YouTube video</button></div></div>
+      {fresh.type === "image"
+        ? <ImageField label="New gallery photo" value={fresh.url} onChange={(url) => setFresh((current) => ({ ...current, url }))} folder="gallery" emptyLabel="No photo chosen" removeLabel="Clear" />
+        : <div className="field field--wide"><label htmlFor="gallery-youtube"><span>YouTube link</span></label><input id="gallery-youtube" value={fresh.url} placeholder="https://www.youtube.com/watch?v=…" maxLength={300} onChange={(event) => setFresh((current) => ({ ...current, url: event.target.value }))} />{fresh.url && !freshId && <small role="alert" style={{ color: "#84223b" }}>That doesn’t look like a YouTube link.</small>}{freshId && <div className="image-field__preview" style={{ backgroundImage: `url("${youtubeThumbnail(freshId)}")`, width: "100%", height: 130, marginTop: 8 }}><span className="gallery-admin__badge">▶ Preview</span></div>}</div>}
+      <label className="field field--wide"><span>Caption</span><input value={fresh.caption} maxLength={120} onChange={(event) => setFresh((current) => ({ ...current, caption: event.target.value }))} /></label>
+    </div>
+    <div className="student-form-actions"><span /><button type="button" className="button button--burgundy" disabled={status.busy || !freshReady || items.length >= 24} onClick={() => void status.run(async () => { const next = [...items, fresh]; await api("/api/admin/site-content", "PUT", { key: "site.gallery", value: { items: next } }); setItems(next); setFresh({ type: fresh.type, url: "", caption: "" }); return fresh.type === "video" ? "Video added to the gallery." : "Photo added to the gallery."; })}>{items.length >= 24 ? "Gallery is full (24)" : "Add to gallery"}</button></div>
+  </section>;
+}
+
 function NewsTab({ announcements: initialNotices, events: initialEvents, campuses }: { announcements: Notice[]; events: EventItem[]; campuses: CampusOption[] }) {
   const [notices, setNotices] = useState(initialNotices);
   const [events, setEvents] = useState(initialEvents);
@@ -249,12 +287,13 @@ function NewsTab({ announcements: initialNotices, events: initialEvents, campuse
 }
 
 export function WebsiteManager(props: WebsiteManagerProps) {
-  const tabs = [["identity", "Logo & overview"], ["images", "Landing page images"], ["news", "News & events"]] as const;
+  const tabs = [["identity", "Logo & overview"], ["images", "Landing page images"], ["news", "News & events"], ["gallery", "Gallery"]] as const;
   const [tab, setTab] = useState<(typeof tabs)[number][0]>("identity");
   return <div className="site-admin">
     <div className="site-admin__tabs" role="tablist" aria-label="Website sections">{tabs.map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>{label}</button>)}</div>
     {tab === "identity" && <IdentityTab logoUrl={props.logoUrl} overview={props.overview} />}
     {tab === "images" && <ImagesTab initialSlides={props.slides} photos={props.photos} campusImages={props.campusImages} academicsImages={props.academicsImages} campuses={props.campuses} />}
+    {tab === "gallery" && <GalleryTab gallery={props.gallery} />}
     {tab === "news" && <NewsTab announcements={props.announcements} events={props.events} campuses={props.campuses} />}
   </div>;
 }

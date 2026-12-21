@@ -4,7 +4,7 @@ import { MAX_IMAGE_BYTES, uploadImage } from "@/lib/storage";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
-const folders = new Set(["logo", "overview", "slides", "photos", "campuses", "news"]);
+const folders = new Set(["logo", "overview", "slides", "photos", "campuses", "news", "gallery"]);
 
 /** Super Admin image upload for the public website. Returns the public URL to store with the content. */
 export async function POST(request: NextRequest) {
