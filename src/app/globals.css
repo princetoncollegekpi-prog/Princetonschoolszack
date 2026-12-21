@@ -993,3 +993,7 @@ img, svg { display: block; }
 .event-card__image { height: 130px; margin-bottom: 10px; background: #dfe5ee center / cover no-repeat; }
 .event-card > div:last-child { min-width: 0; flex: 1; }
 @media (max-width: 860px) { .public-info-card__photo { min-height: 240px; } }
+
+/* Shared workspace top bar: keeps the right-hand actions aligned on every page. */
+.workspace-topbar__actions { display: flex; align-items: center; gap: 22px; }
+@media (max-width: 600px) { .workspace-topbar__actions { gap: 12px; } }

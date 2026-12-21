@@ -1,13 +1,11 @@
-import Link from "next/link";
 import { asc, desc, inArray } from "drizzle-orm";
 import { redirect } from "next/navigation";
-import { LogoutButton } from "@/components/logout-button";
-import { SchoolWordmark } from "@/components/school-mark";
 import { WebsiteManager } from "@/components/website-manager";
 import { db } from "@/db";
 import { announcements, campuses, schoolEvents, websiteContent, websiteSlides } from "@/db/schema";
 import { getPortalIdentity } from "@/lib/portal-auth";
 import { CONTENT_KEYS, defaultCampusImages, defaultOverview, defaultPhotos, normalizeContent, type Overview, type PagePhotos } from "@/lib/site-content";
+import { SuperAdminShell } from "@/components/super-admin-shell";
 
 export const dynamic = "force-dynamic";
 
@@ -26,9 +24,7 @@ export default async function SuperAdminWebsitePage() {
   const stored = (key: (typeof CONTENT_KEYS)[number]) => normalizeContent(key, contentRows.find((row) => row.key === key)?.value);
 
   return (
-    <main className="workspace-page">
-      <aside className="workspace-sidebar"><Link className="workspace-sidebar__brand" href="/"><SchoolWordmark compact /></Link><div className="workspace-sidebar__campus"><span>Central school office</span><strong>Super Admin</strong></div><nav aria-label="Central workspace"><Link className="workspace-nav-link" href="/portal/super-admin/dashboard"><span>◈</span> Overview</Link><Link className="workspace-nav-link" href="/portal/super-admin/campuses"><span>▦</span> Campuses</Link><Link className="workspace-nav-link workspace-nav-link--active" href="/portal/super-admin/website"><span>✎</span> Website content</Link><Link className="workspace-nav-link" href="/portal/super-admin/lan-sync"><span>⇄</span> LAN CBT sync</Link></nav><div className="workspace-sidebar__bottom"><p>Changes go live on the public website as soon as you save.</p><LogoutButton /></div></aside>
-      <section className="workspace-main"><header className="workspace-topbar"><div><span className="workspace-topbar__crumb"><Link href="/portal/super-admin/dashboard">Central administration</Link> <span> / </span> Website content</span><p>Public website editor</p></div><Link href="/" className="workspace-topbar__public" target="_blank">View public website ↗</Link></header>
+    <SuperAdminShell active="website" pageLabel="Website content" pageSubtitle="Public website editor">
         <div className="workspace-content">
           <div className="workspace-page-heading"><div><p className="eyebrow eyebrow--burgundy"><span className="eyebrow__line" />Central administration</p><h1>Website content.</h1><p>Edit the school logo, overview text, landing page images, news and events without touching any code.</p></div></div>
           <WebsiteManager
@@ -43,7 +39,6 @@ export default async function SuperAdminWebsitePage() {
             campuses={campusRows}
           />
         </div>
-      </section>
-    </main>
+      </SuperAdminShell>
   );
 }

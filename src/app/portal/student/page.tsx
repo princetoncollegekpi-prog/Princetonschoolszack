@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { LogoutButton } from "@/components/logout-button";
-import { SchoolWordmark } from "@/components/school-mark";
+import { StudentShell } from "@/components/student-shell";
 import { getStudentSession } from "@/lib/student-auth";
 
 export const dynamic = "force-dynamic";
@@ -13,19 +12,7 @@ export default async function StudentPortalPage() {
   const fullName = [student.firstName, student.middleName, student.lastName].filter(Boolean).join(" ");
 
   return (
-    <main className="workspace-page">
-      <aside className="workspace-sidebar">
-        <Link className="workspace-sidebar__brand" href="/"><SchoolWordmark compact /></Link>
-        <div className="workspace-sidebar__campus"><span>{student.campusSlug} division</span><strong>{student.campusName}</strong></div>
-        <nav aria-label="Student workspace">
-          <Link className="workspace-nav-link workspace-nav-link--active" href="/portal/student"><span>◈</span> My portal</Link>
-          <Link className="workspace-nav-link" href="/cbt-offline.html"><span>⌑</span> Offline CBT runner</Link>
-          <Link className="workspace-nav-link" href="/portal"><span>▧</span> Campus portals</Link>
-        </nav>
-        <div className="workspace-sidebar__bottom"><p>Your school username and password are the same details used for the LAN CBT.</p><LogoutButton /></div>
-      </aside>
-      <section className="workspace-main">
-        <header className="workspace-topbar"><div><span className="workspace-topbar__crumb">Student portal <span>/</span> My profile</span><p>{student.campusName}</p></div><Link href="/" className="workspace-topbar__public">View school website ↗</Link></header>
+    <StudentShell campusName={student.campusName} division={student.campusSlug} pageLabel="My profile" pageSubtitle={student.campusName}>
         <div className="workspace-content">
           <div className="workspace-welcome">
             <div><p className="eyebrow eyebrow--burgundy"><span className="eyebrow__line" />Student workspace</p><h1>Welcome, {student.firstName}.</h1><p>Your portal identity is linked to admission number {student.admissionNumber} and username {student.username ?? "not issued"}.</p></div>
@@ -44,7 +31,6 @@ export default async function StudentPortalPage() {
             </section>
           </div>
         </div>
-      </section>
-    </main>
+      </StudentShell>
   );
 }

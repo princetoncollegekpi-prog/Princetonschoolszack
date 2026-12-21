@@ -1,12 +1,10 @@
-import Link from "next/link";
 import { and, asc, eq } from "drizzle-orm";
 import { redirect } from "next/navigation";
-import { LogoutButton } from "@/components/logout-button";
-import { SchoolWordmark } from "@/components/school-mark";
 import { StudentManager } from "@/components/student-manager";
 import { db } from "@/db";
 import { classArms, guardians, schoolClasses, studentGuardians, students } from "@/db/schema";
 import { getPortalIdentity } from "@/lib/portal-auth";
+import { CampusShell } from "@/components/campus-shell";
 
 export const dynamic = "force-dynamic";
 
@@ -52,24 +50,11 @@ export default async function CampusStudentsPage({ params }: { params: Promise<{
   ]);
 
   return (
-    <main className="workspace-page">
-      <aside className="workspace-sidebar">
-        <Link className="workspace-sidebar__brand" href="/"><SchoolWordmark compact /></Link>
-        <div className="workspace-sidebar__campus"><span>{identity.campus.division} division</span><strong>{identity.campus.name}</strong></div>
-        <nav aria-label="Campus workspace">
-          <Link className="workspace-nav-link" href={`/portal/${slug}/dashboard`}><span>◈</span> Overview</Link>
-          <Link className="workspace-nav-link workspace-nav-link--active" href={`/portal/${slug}/dashboard/students`}><span>♧</span> Students</Link>
-          <Link className="workspace-nav-link" href={`/portal/${slug}/dashboard/admissions`}><span>✉</span> Admissions</Link>
-        </nav>
-        <div className="workspace-sidebar__bottom"><p>Student records are visible only to authorised campus administrators.</p><LogoutButton /></div>
-      </aside>
-      <section className="workspace-main">
-        <header className="workspace-topbar"><div><span className="workspace-topbar__crumb"><Link href={`/portal/${slug}/dashboard`}>{identity.campus.name}</Link> <span> / </span> Students</span><p>Student and guardian records</p></div><Link href="/" className="workspace-topbar__public">View public website ↗</Link></header>
+    <CampusShell slug={slug} campus={identity.campus} role={identity.role} active="students" pageLabel="Students" pageSubtitle="Student and guardian records">
         <div className="workspace-content">
           <div className="workspace-page-heading"><div><p className="eyebrow eyebrow--burgundy"><span className="eyebrow__line" />Student management</p><h1>Campus student register.</h1><p>Register a student, keep guardian details linked and print a simple student ID card.</p></div><div className="workspace-page-heading__count"><strong>{studentRows.length}</strong><span>registered students</span></div></div>
           <StudentManager initialStudents={studentRows} classes={classes} campus={slug} />
         </div>
-      </section>
-    </main>
+      </CampusShell>
   );
 }

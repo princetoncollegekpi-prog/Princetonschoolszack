@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { and, count, eq } from "drizzle-orm";
 import { redirect } from "next/navigation";
+import { CampusShell, isCampusManager } from "@/components/campus-shell";
 import { LogoutButton } from "@/components/logout-button";
-import { SchoolWordmark } from "@/components/school-mark";
+import { PortalAuthShell } from "@/components/portal-auth-shell";
 import { db } from "@/db";
 import { admissionEnquiries, classArms, schoolClasses, staff, students } from "@/db/schema";
 import { getPortalIdentity } from "@/lib/portal-auth";
@@ -16,18 +17,33 @@ export default async function CampusDashboardPage({ params }: { params: Promise<
   if (identity.profile.forcePasswordChange) redirect(`/portal/change-password?campus=${encodeURIComponent(slug)}`);
   if (!identity.campus) redirect("/portal/super-admin/dashboard");
   const campus = identity.campus;
-  const canManageCampus = identity.role === "super_admin" || identity.role === "head_of_campus" || identity.role === "campus_admin";
+  const canManageCampus = isCampusManager(identity.role);
+  if (identity.role === "teacher") {
+    return (
+      <CampusShell slug={slug} campus={campus} role={identity.role} active="overview" pageLabel="Overview" pageSubtitle={`${campus.name} · teacher`}>
+        <div className="workspace-content">
+          <div className="workspace-welcome"><div><p className="eyebrow eyebrow--burgundy"><span className="eyebrow__line" />Good to see you</p><h1>Welcome, {identity.profile.fullName.split(" ")[0]}.</h1><p>Open your class register and login slips, or manage question banks and exams for the classes assigned to you.</p></div><div className="workspace-welcome__seal">{campus.division === "nursery" ? "✿" : campus.division === "primary" ? "✳" : "⌑"}</div></div>
+          <div className="workspace-panels">
+            <section className="workspace-panel workspace-panel--feature"><div className="workspace-panel__heading"><div><p className="eyebrow eyebrow--burgundy"><span className="eyebrow__line" />My class</p><h2>Students & login slips.</h2></div><span className="workspace-panel__symbol">♧</span></div><p>View your assigned students and print the login slips used for online and LAN CBT sign-in.</p><Link className="button button--burgundy" href={`/portal/${slug}/dashboard/my-class`}>Open my class <span aria-hidden="true">→</span></Link></section>
+            <section className="workspace-panel"><div className="workspace-panel__heading"><div><p className="eyebrow eyebrow--burgundy"><span className="eyebrow__line" />Computer-based tests</p><h2>Question bank & CBT</h2></div></div><p>Create question banks, set exams and publish them for your class arms.</p><Link className="button button--burgundy" href={`/portal/${slug}/dashboard/cbt`}>Open question bank <span aria-hidden="true">→</span></Link></section>
+          </div>
+        </div>
+      </CampusShell>
+    );
+  }
   if (!canManageCampus) {
     return (
-      <main className="portal-login-page">
-        <div className="portal-login-card">
-          <p className="eyebrow eyebrow--burgundy"><span className="eyebrow__line" />Account verified</p>
-          <h1>Welcome, {identity.profile.fullName.split(" ")[0]}.</h1>
-          <p className="portal-login-card__intro">Your account is assigned to {campus.name}. Personal student, parent and teacher workspaces are being enabled in a later rollout. No other student or campus records are shown here.</p>
-          {identity.role === "student" && <Link className="button button--burgundy" href="/cbt-offline.html">Open offline CBT runner <span aria-hidden="true">→</span></Link>}
-          <LogoutButton />
-        </div>
-      </main>
+      <PortalAuthShell
+        backHref={`/portal/${slug}/login`}
+        backLabel="← Back to sign in"
+        crest="◈"
+        eyebrow="Account verified"
+        heading={<>Welcome, {identity.profile.fullName.split(" ")[0]}.</>}
+        intro={`Your account is assigned to ${campus.name}. Personal parent and staff workspaces are being enabled in a later rollout. No other student or campus records are shown here.`}
+      >
+        {identity.role === "student" && <Link className="button button--burgundy" href="/cbt-offline.html">Open offline CBT runner <span aria-hidden="true">→</span></Link>}
+        <LogoutButton />
+      </PortalAuthShell>
     );
   }
 
@@ -38,26 +54,10 @@ export default async function CampusDashboardPage({ params }: { params: Promise<
     db.select({ value: count() }).from(classArms).innerJoin(schoolClasses, eq(classArms.classId, schoolClasses.id)).where(eq(schoolClasses.campusId, campus.id)),
     db.select({ value: count() }).from(admissionEnquiries).where(and(eq(admissionEnquiries.campusId, campus.id), eq(admissionEnquiries.status, "new"))),
   ]);
-  const canManageAdmissions = identity.role === "super_admin" || identity.role === "head_of_campus" || identity.role === "campus_admin";
+  const canManageAdmissions = canManageCampus;
 
   return (
-    <main className="workspace-page">
-      <aside className="workspace-sidebar">
-        <Link className="workspace-sidebar__brand" href="/"><SchoolWordmark compact /></Link>
-        <div className="workspace-sidebar__campus"><span>{campus.division} division</span><strong>{campus.name}</strong></div>
-        <nav aria-label="Campus workspace">
-          <Link className="workspace-nav-link workspace-nav-link--active" href={`/portal/${slug}/dashboard`}><span>◈</span> Overview</Link>
-          <Link className="workspace-nav-link" href={`/portal/${slug}/dashboard/my-class`}><span>♧</span> My class & slips</Link>
-          {canManageAdmissions && <Link className="workspace-nav-link" href={`/portal/${slug}/dashboard/students`}><span>♙</span> Students</Link>}
-          {canManageAdmissions && <Link className="workspace-nav-link" href={`/portal/${slug}/dashboard/staff`}><span>♙</span> Staff</Link>}
-          {canManageAdmissions && <Link className="workspace-nav-link" href={`/portal/${slug}/dashboard/classes`}><span>▦</span> Classes & subjects</Link>}
-          <Link className="workspace-nav-link" href={`/portal/${slug}/dashboard/cbt`}><span>⌑</span> Question bank & CBT</Link>
-          {canManageAdmissions && <Link className="workspace-nav-link" href={`/portal/${slug}/dashboard/admissions`}><span>✉</span> Admissions <b>{newAdmissions[0]?.value ?? 0}</b></Link>}
-        </nav>
-        <div className="workspace-sidebar__bottom"><p>Access is limited to your assigned campus and role.</p><LogoutButton /></div>
-      </aside>
-      <section className="workspace-main">
-        <header className="workspace-topbar"><div><span className="workspace-topbar__crumb">Campus workspace <span> / </span> Overview</span><p>{campus.name} · {identity.role.replaceAll("_", " ")}</p></div><Link href="/" className="workspace-topbar__public">View public website ↗</Link></header>
+    <CampusShell slug={slug} campus={campus} role={identity.role} active="overview" pageLabel="Overview" pageSubtitle={`${campus.name} · ${identity.role.replaceAll("_", " ")}`}>
         <div className="workspace-content">
           <div className="workspace-welcome"><div><p className="eyebrow eyebrow--burgundy"><span className="eyebrow__line" />Good to see you</p><h1>Welcome, {identity.profile.fullName.split(" ")[0]}.</h1><p>Here is the current picture for {campus.name}. These numbers come from this campus’s records.</p></div><div className="workspace-welcome__seal">{campus.division === "nursery" ? "✿" : campus.division === "primary" ? "✳" : "⌑"}</div></div>
           <div className="workspace-stats">
@@ -72,7 +72,6 @@ export default async function CampusDashboardPage({ params }: { params: Promise<
           </div>
           <p className="workspace-footnote">Need to change campus access or your role? Contact the Super Admin. Changes to student and academic records are recorded for accountability.</p>
         </div>
-      </section>
-    </main>
+      </CampusShell>
   );
 }

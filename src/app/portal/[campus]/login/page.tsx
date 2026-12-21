@@ -1,7 +1,6 @@
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { PortalLoginForm } from "@/components/portal-login-form";
-import { SchoolWordmark } from "@/components/school-mark";
+import { PortalAuthShell } from "@/components/portal-auth-shell";
 import { ensureDefaultCampuses, getCampusBySlug } from "@/lib/default-campuses";
 import { SUPER_ADMIN_LOGIN_PATH } from "@/lib/portal-routes";
 
@@ -16,17 +15,15 @@ export default async function CampusLoginPage({ params, searchParams }: { params
   if (!campus?.active) notFound();
 
   return (
-    <main className="portal-login-page">
-      <div className="portal-login-page__brand"><Link href="/"><SchoolWordmark /></Link><Link href="/portal" className="portal-back">← Choose another campus</Link></div>
-      <div className="portal-login-card">
-        <div className="portal-login-card__crest"><span>{campus.division === "nursery" ? "✿" : campus.division === "primary" ? "✳" : "⌑"}</span></div>
-        <p className="eyebrow eyebrow--burgundy"><span className="eyebrow__line" />{campus.name}</p>
-        <h1>Good to have<br /><em>you back.</em></h1>
-        <p className="portal-login-card__intro">Sign in with the account and campus role assigned to you by Princeton Schools.</p>
-        <PortalLoginForm campus={campus.slug} initialRole={query.role} />
-        <div className="portal-login-card__secure"><span aria-hidden="true">◈</span><span>Secure school access<br /><small>Your campus assignment is checked before access is granted.</small></span></div>
-      </div>
-      <p className="portal-login-page__footer">Princeton Schools · The Spirit of Achievement</p>
-    </main>
+    <PortalAuthShell
+      backLabel="← Choose another campus"
+      crest={campus.division === "nursery" ? "✿" : campus.division === "primary" ? "✳" : "⌑"}
+      eyebrow={campus.name}
+      heading={<>Good to have<br /><em>you back.</em></>}
+      intro="Sign in with the account and campus role assigned to you by Princeton Schools."
+      secureNote={{ title: "Secure school access", detail: "Your campus assignment is checked before access is granted." }}
+    >
+      <PortalLoginForm campus={campus.slug} initialRole={query.role} />
+    </PortalAuthShell>
   );
 }
