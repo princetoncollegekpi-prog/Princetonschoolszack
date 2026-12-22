@@ -1,7 +1,10 @@
+
 import type { MetadataRoute } from "next";
 import { PUBLIC_PATHS, SITE_URL } from "@/lib/seo";
 
 /** Public website pages only. Portal and API addresses are never listed. */
 export default function sitemap(): MetadataRoute.Sitemap {
-  return PUBLIC_PATHS.map((path) => ({ url: `${SITE_URL}${path === "/" ? "" : path}` }));
+  return PUBLIC_PATHS.map((path) => ({
+    url: `${SITE_URL}${path === "/" ? "" : path}`,
+  }));
 }
