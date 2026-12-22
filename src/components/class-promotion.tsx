@@ -46,6 +46,7 @@ export function ClassPromotion({ campus }: { campus: string }) {
         <label className="field"><span>Move to</span><select value={to} onChange={(e) => setTo(e.target.value)}><option value="">Choose</option>{arms.filter((a) => a.id !== from).map((a) => <option key={a.id} value={a.id}>{a.label} ({a.total})</option>)}<option value="graduated">Graduated (leaving school)</option></select></label>
         <button type="button" className="button button--burgundy" disabled={busy || !from || !to || !chosen.length} onClick={() => { if (window.confirm(`Move ${chosen.length} pupils from ${name(from)} to ${name(to)}?`)) void move(); }}>{busy ? "Moving…" : `Move ${chosen.length} pupils`}</button>
       </div>
+      {from && pupils.length > 0 && <label style={{ display: "block", padding: "4px 0" }}><input type="checkbox" checked={!pupils.some((p) => left.includes(p.id))} onChange={(e) => setLeft(e.target.checked ? [] : pupils.map((p) => p.id))} /> <b>Select all</b></label>}
       {from && pupils.map((p) => <label key={p.id} style={{ display: "block", padding: "4px 0" }}><input type="checkbox" checked={!left.includes(p.id)} onChange={(e) => setLeft((ids) => e.target.checked ? ids.filter((id) => id !== p.id) : [...ids, p.id])} /> {p.lastName}, {p.firstName} <small>{p.admissionNumber}</small></label>)}
       {message && <p className="form-error" role="alert">{message}</p>}
     </section>

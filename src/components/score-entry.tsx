@@ -1,4 +1,5 @@
 "use client";
+import { SelectAll } from "@/components/select-all";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -116,8 +117,8 @@ export function ScoreEntry({ campus }: { campus: string }) {
           <input name="name" placeholder="Name, e.g. CLASS WORK WEEK 1" defaultValue={editing?.name} required /> <input name="maxScore" type="number" min={1} step="0.01" placeholder="Maximum" defaultValue={editing ? Number(editing.maxScore) : ""} required />
           <select name="termId" aria-label="Term" defaultValue={editing?.termId ?? pick.termId} required>{data.terms.map((t) => <option key={t.id} value={t.id}>{t.session} · {t.name}</option>)}</select>
           <p>Hold Ctrl (or tap several) to choose classes and subjects.</p>
-          <select name="classArmIds" aria-label="Classes" multiple size={6} defaultValue={editing?.classArmIds} required>{classes.map(([id, l]) => <option key={id} value={id}>{l}</option>)}</select>
-          <select name="subjectIds" aria-label="Subjects" multiple size={6} defaultValue={editing?.subjectIds} required>{allSubjects.map(([id, l]) => <option key={id} value={id}>{l}</option>)}</select>
+          <select name="classArmIds" aria-label="Classes" multiple size={6} defaultValue={editing?.classArmIds} required>{classes.map(([id, l]) => <option key={id} value={id}>{l}</option>)}</select><SelectAll />
+          <select name="subjectIds" aria-label="Subjects" multiple size={6} defaultValue={editing?.subjectIds} required>{allSubjects.map(([id, l]) => <option key={id} value={id}>{l}</option>)}</select><SelectAll />
           <p><button disabled={busy}>Save assessment</button> {editing && <button type="button" onClick={() => setEditing(null)}>Cancel</button>}</p>
         </form>
         <ul>{data.assessments.map((a) => <li key={a.id}>{a.name} ({Number(a.maxScore)}) {a.active ? "" : "· off"} <button type="button" onClick={() => setEditing(a)}>Edit</button> <button type="button" onClick={() => void send({ action: "toggle_assessment", id: a.id })}>{a.active ? "Turn off" : "Turn on"}</button> <button type="button" onClick={() => { if (confirm(`Delete ${a.name}?`)) void send({ action: "delete_assessment", id: a.id }); }}>Delete</button></li>)}</ul>

@@ -141,6 +141,7 @@ function Setup({ data, busy, send }: { data: Data; busy: boolean; send: Send }) 
         {form.columns.map((c, i) => <fieldset key={i}><legend>Column {i + 1}</legend>
           <input aria-label={`Column ${i + 1} heading`} placeholder="Heading" value={c.label} onChange={(e) => column(i, { label: e.target.value })} />
           <input aria-label={`Column ${i + 1} marks`} inputMode="numeric" placeholder="Marks" value={c.max || ""} onChange={(e) => column(i, { max: Number(e.target.value) || 0 })} />
+          {inTerm.length > 0 && <label><input type="checkbox" checked={inTerm.every((a) => c.assessmentIds.includes(a.id))} onChange={(e) => column(i, { assessmentIds: e.target.checked ? inTerm.map((a) => a.id) : [] })} /> <b>Select all</b></label>}
           {inTerm.map((a) => <label key={a.id}><input type="checkbox" checked={c.assessmentIds.includes(a.id)} onChange={(e) => column(i, { assessmentIds: e.target.checked ? [...c.assessmentIds, a.id] : c.assessmentIds.filter((id) => id !== a.id) })} /> {a.name} ({a.maxScore})</label>)}
           {form.columns.length > 1 && <button type="button" onClick={() => setForm({ ...form, columns: form.columns.filter((_, j) => j !== i) })}>Remove column</button>}
         </fieldset>)}

@@ -1,4 +1,5 @@
 "use client";
+import { SelectAll } from "@/components/select-all";
 
 import { useEffect, useState } from "react";
 
@@ -55,7 +56,7 @@ export function TeacherAssignmentManager({ campus }: { campus: string }) {
     event.preventDefault(); const form = event.currentTarget; const values = new FormData(event.currentTarget);
     setBusy(true); setError(""); setNotice("");
     try {
-      const response = await fetch(`/api/portal/staff/assignments?campus=${encodeURIComponent(campus)}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ staffId: values.get("staffId"), classArmId: values.get("classArmId"), subjectId: values.get("subjectId") }) });
+      const response = await fetch(`/api/portal/staff/assignments?campus=${encodeURIComponent(campus)}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ staffId: values.get("staffId"), classArmIds: values.getAll("classArmIds"), subjectIds: values.getAll("subjectIds") }) });
       const result = await response.json() as { error?: string; message?: string };
       if (!response.ok) throw new Error(result.error ?? "Assignment could not be saved.");
       setNotice(result.message ?? "Assignment saved."); form.reset(); await load();
@@ -69,8 +70,8 @@ export function TeacherAssignmentManager({ campus }: { campus: string }) {
       <p>Link a staff member to a class arm and taught subject. Teachers then see the class register, prepare login slips and manage CBT for that assignment.</p>
       <form className="assignment-form" onSubmit={submit}>
         <label className="field"><span>Teacher / staff member</span><select name="staffId" required defaultValue=""><option value="" disabled>Choose staff</option>{staff.map((item) => <option key={item.id} value={item.id}>{item.fullName} · {item.staffNumber}</option>)}</select></label>
-        <label className="field"><span>Class arm</span><select name="classArmId" required defaultValue=""><option value="" disabled>Choose class</option>{arms.map((item) => <option key={item.id} value={item.id}>{item.className} · {item.armName}</option>)}</select></label>
-        <label className="field"><span>Subject</span><select name="subjectId" required defaultValue=""><option value="" disabled>Choose subject</option>{subjects.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+        <label className="field"><span>Class arms</span><select name="classArmIds" multiple size={6} required>{arms.map((item) => <option key={item.id} value={item.id}>{item.className} · {item.armName}</option>)}</select><SelectAll /></label>
+        <label className="field"><span>Subjects</span><select name="subjectIds" multiple size={6} required>{subjects.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select><SelectAll /></label>
         <button className="button button--burgundy" disabled={busy}>{busy ? "Saving…" : "Assign teacher"}</button>
       </form>
       {notice && <p className="workspace-toast" role="status">✓ {notice}</p>}{error && <p className="form-error" role="alert">{error}</p>}
