@@ -1,6 +1,7 @@
+import { pageMetadata } from "@/lib/seo";
 import { PublicPage } from "@/components/public-page";
 
-export const metadata = { title: "Contact Us" };
+export const metadata = pageMetadata("/contact", "Contact Us", "Contact Princeton Schools at 9/33 Olatunde Omole Street, Surulere, Lagos, for admissions and general enquiries.");
 export default function ContactPage() {
   return (
     <PublicPage eyebrow="Contact Princeton" title={<>We’re here<br /><em>to help.</em></>} intro="Reach the school office for admissions, campus placement, portal support or general enquiries.">

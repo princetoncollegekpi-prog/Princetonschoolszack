@@ -3,20 +3,14 @@ import { and, asc, eq } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { ClassSlipManager, type SlipStudent } from "@/components/class-slip-manager";
 import { db } from "@/db";
-import { classArms, guardians, schoolClasses, staff, studentGuardians, students, teacherAssignments } from "@/db/schema";
+import { currentPeriod } from "@/lib/period";
+import { DEFAULT_SETTINGS } from "@/lib/report";
+import { getSiteContent } from "@/lib/site-content";
+import { academicSessions, academicTerms, reportSettings, classArms, guardians, schoolClasses, staff, studentGuardians, students, classTeachers } from "@/db/schema";
 import { getPortalIdentity } from "@/lib/portal-auth";
 import { CampusShell } from "@/components/campus-shell";
 
 export const dynamic = "force-dynamic";
-
-function currentPeriodLabel() {
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = now.getMonth() + 1;
-  const sessionStart = month >= 8 ? year : year - 1;
-  const term = month >= 9 ? "First Term" : month >= 5 ? "Third Term" : "Second Term";
-  return `${sessionStart}/${sessionStart + 1} - ${term}`;
-}
 
 export default async function MyClassPage({ params, searchParams }: { params: Promise<{ campus: string }>; searchParams: Promise<{ class?: string }> }) {
   const { campus: slug } = await params;
@@ -33,8 +27,8 @@ export default async function MyClassPage({ params, searchParams }: { params: Pr
     const [teacher] = await db.select({ id: staff.id }).from(staff).where(and(eq(staff.profileId, identity.profile.id), eq(staff.campusId, identity.campus.id), eq(staff.active, true))).limit(1);
     if (!teacher) allowedClassIds = [];
     else {
-      const assignments = await db.select({ classArmId: teacherAssignments.classArmId }).from(teacherAssignments).where(and(eq(teacherAssignments.staffId, teacher.id), eq(teacherAssignments.active, true)));
-      allowedClassIds = [...new Set(assignments.map((assignment) => assignment.classArmId))];
+      const own = await db.select({ classArmId: classTeachers.classArmId }).from(classTeachers).where(eq(classTeachers.staffId, teacher.id));
+      allowedClassIds = own.map((row) => row.classArmId);
     }
   }
 
@@ -56,6 +50,11 @@ export default async function MyClassPage({ params, searchParams }: { params: Pr
     .orderBy(asc(students.lastName), asc(students.firstName)) : [];
 
   const slipStudents: SlipStudent[] = studentRows.map((student) => ({ ...student, hasPassword: Boolean(student.passwordHash) }));
+  const terms = await db.select({ term: academicTerms.name, session: academicSessions.name, startsOn: academicTerms.startsOn, endsOn: academicTerms.endsOn, sessionStartsOn: academicSessions.startsOn, sessionEndsOn: academicSessions.endsOn })
+    .from(academicTerms).innerJoin(academicSessions, eq(academicTerms.sessionId, academicSessions.id)).where(eq(academicSessions.campusId, identity.campus.id));
+  const periodLabel = currentPeriod(terms, new Date().toISOString().slice(0, 10));
+  const [settings] = await db.select({ motto: reportSettings.motto }).from(reportSettings).where(eq(reportSettings.campusId, identity.campus.id));
+  const school = { name: identity.campus.name, address: identity.campus.address, motto: settings?.motto || DEFAULT_SETTINGS.motto, logoUrl: (await getSiteContent()).logoUrl };
   const headerList = await headers();
   const siteUrl = process.env.APP_URL ?? `${headerList.get("x-forwarded-proto") ?? "http"}://${headerList.get("host") ?? "localhost:3000"}`;
 
@@ -63,7 +62,7 @@ export default async function MyClassPage({ params, searchParams }: { params: Pr
     <CampusShell slug={slug} campus={identity.campus} role={identity.role} active="my-class" pageLabel="My class" pageSubtitle="Student details and printable login slips">
         <div className="workspace-content">
           <div className="workspace-page-heading"><div><p className="eyebrow eyebrow--burgundy"><span className="eyebrow__line" />Class teacher register</p><h1>My students & login slips.</h1><p>View student and guardian details, generate school usernames/passwords and print the same slips used for online and LAN CBT sign-in.</p></div></div>
-          {classes.length ? <ClassSlipManager campus={slug} classes={classes} initialClassArmId={selectedClassArmId} students={slipStudents} periodLabel={currentPeriodLabel()} siteUrl={siteUrl} /> : <div className="workspace-empty"><span>▦</span><h3>No assigned class yet.</h3><p>Ask a campus administrator to assign this teacher to a class arm and subject.</p></div>}
+          {classes.length ? <ClassSlipManager campus={slug} classes={classes} initialClassArmId={selectedClassArmId} students={slipStudents} periodLabel={periodLabel} school={school} siteUrl={siteUrl} /> : <div className="workspace-empty"><span>▦</span><h3>No assigned class yet.</h3><p>Ask a campus administrator to assign this teacher as its class teacher.</p></div>}
         </div>
       </CampusShell>
   );

@@ -7,6 +7,7 @@ import { PortalAuthShell } from "@/components/portal-auth-shell";
 import { db } from "@/db";
 import { admissionEnquiries, classArms, schoolClasses, staff, students } from "@/db/schema";
 import { getPortalIdentity } from "@/lib/portal-auth";
+import { parentHomePath } from "@/lib/portal-routes";
 
 export const dynamic = "force-dynamic";
 
@@ -17,6 +18,7 @@ export default async function CampusDashboardPage({ params }: { params: Promise<
   if (identity.profile.forcePasswordChange) redirect(`/portal/change-password?campus=${encodeURIComponent(slug)}`);
   if (!identity.campus) redirect("/portal/super-admin/dashboard");
   const campus = identity.campus;
+  if (identity.role === "parent") redirect(parentHomePath(slug));
   const canManageCampus = isCampusManager(identity.role);
   if (identity.role === "teacher") {
     return (
@@ -39,7 +41,7 @@ export default async function CampusDashboardPage({ params }: { params: Promise<
         crest="◈"
         eyebrow="Account verified"
         heading={<>Welcome, {identity.profile.fullName.split(" ")[0]}.</>}
-        intro={`Your account is assigned to ${campus.name}. Personal parent and staff workspaces are being enabled in a later rollout. No other student or campus records are shown here.`}
+        intro={`Your account is assigned to ${campus.name}. Personal staff workspaces are being enabled in a later rollout. No other student or campus records are shown here.`}
       >
         {identity.role === "student" && <Link className="button button--burgundy" href="/cbt-offline.html">Open offline CBT runner <span aria-hidden="true">→</span></Link>}
         <LogoutButton />

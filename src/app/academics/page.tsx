@@ -1,9 +1,10 @@
+import { pageMetadata } from "@/lib/seo";
 import Link from "next/link";
 import { PublicPage } from "@/components/public-page";
 import { getSiteContent } from "@/lib/site-content";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Academics" };
+export const metadata = pageMetadata("/academics", "Academics", "See how learning is supported at Princeton Schools, from the early years through Primary to College.");
 
 const stages = [
   ["nursery", "Nursery", "Play-based foundations, language, numeracy, care and discovery."],

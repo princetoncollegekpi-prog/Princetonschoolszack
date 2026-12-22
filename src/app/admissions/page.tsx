@@ -1,9 +1,10 @@
+import { pageMetadata } from "@/lib/seo";
 import { AdmissionsForm } from "@/components/admissions-form";
 import { SiteHeader } from "@/components/site-header";
 import { ensureDefaultCampuses } from "@/lib/default-campuses";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Admissions" };
+export const metadata = pageMetadata("/admissions", "Admissions", "Send an admission enquiry to the Nursery, Primary or College division of Princeton Schools in Surulere, Lagos.");
 
 export default async function AdmissionsPage() {
   const campuses = await ensureDefaultCampuses();

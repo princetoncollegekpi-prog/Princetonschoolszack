@@ -1,3 +1,4 @@
+import { pageMetadata } from "@/lib/seo";
 import { and, asc, desc, eq, gt } from "drizzle-orm";
 import { db } from "@/db";
 import { announcements, schoolEvents } from "@/db/schema";
@@ -6,6 +7,8 @@ import { ensureDefaultCampuses } from "@/lib/default-campuses";
 import { getHeroSlides, getSiteContent } from "@/lib/site-content";
 
 export const dynamic = "force-dynamic";
+
+export const metadata = pageMetadata("/", { absolute: "Princeton Schools | Nursery, Primary & College in Surulere" }, "Princeton Schools offers Nursery, Primary and College education in Surulere, Lagos. Learn about our campuses and send an admission enquiry.");
 
 export default async function HomePage() {
   const campuses = await ensureDefaultCampuses();

@@ -17,7 +17,7 @@ function post(fields: Record<string, string>) {
   form.set("file", new File([new Uint8Array(32)], "photo.jpg", { type: "image/jpeg" }));
   return POST(new NextRequest("http://localhost/api/portal/photo?campus=college", { method: "POST", body: form }));
 }
-const identity = (role: string) => ({ role, profile: { id: "p1", forcePasswordChange: false }, campus: { id: "campus-1" } });
+const identity = (role: string) => ({ role, profile: { id: "p1", forcePasswordChange: false }, campus: { id: "campus-1", slug: "college" } });
 
 beforeEach(() => { resetDbMock(); getPortalIdentity.mockReset(); uploadImage.mockReset(); });
 
@@ -36,10 +36,10 @@ describe("POST /api/portal/photo", () => {
   it("uploads and saves the photo for a record in the admin's own campus", async () => {
     getPortalIdentity.mockResolvedValue(identity("head_of_campus"));
     queueSelects([{ id: ID }]);
-    uploadImage.mockResolvedValue({ ok: true, url: "https://files.test/p.jpg" });
+    uploadImage.mockResolvedValue({ ok: true, url: "p.jpg" });
     const response = await post({ kind: "student", id: ID });
     expect(response.status).toBe(200);
-    expect((await response.json()).url).toBe("https://files.test/p.jpg");
-    expect(uploadImage).toHaveBeenCalledWith(expect.any(File), "students/campus-1");
+    expect((await response.json()).url).toContain("/api/portal/photo?campus=college&kind=student");
+    expect(uploadImage).toHaveBeenCalledWith(expect.any(File), "students/campus-1", "person-photos");
   });
 });

@@ -1,5 +1,6 @@
 "use client";
 
+import { SchoolCrest } from "@/components/school-crest";
 import { useMemo, useRef, useState } from "react";
 import { PhotoButton, RecordAvatar } from "@/components/record-photo";
 
@@ -40,10 +41,11 @@ function parseStudentCsv(source: string) {
   return rows.slice(1).map((values) => Object.fromEntries(headers.map((header, index) => [header, values[index] ?? ""])));
 }
 
-export function StudentManager({ initialStudents, classes, campus }: { initialStudents: StudentRow[]; classes: ClassOption[]; campus: string }) {
+export function StudentManager({ initialStudents, classes, campus, logoUrl }: { initialStudents: StudentRow[]; classes: ClassOption[]; campus: string; logoUrl?: string }) {
   const [students, setStudents] = useState(initialStudents);
   const [showForm, setShowForm] = useState(false);
   const [query, setQuery] = useState("");
+  const [limit, setLimit] = useState(200);
   const [busy, setBusy] = useState(false);
   const [importBusy, setImportBusy] = useState(false);
   const csvInput = useRef<HTMLInputElement>(null);
@@ -92,7 +94,6 @@ export function StudentManager({ initialStudents, classes, campus }: { initialSt
     try {
       if (file.size > 5_000_000) throw new Error("Choose a CSV file smaller than 5 MB.");
       const rows = parseStudentCsv(await file.text());
-      if (rows.length > 500) throw new Error("Import up to 500 student rows at a time.");
       const records = rows.map((row) => {
         const classOption = classes.find((item) => item.className.toLowerCase() === String(row.classname ?? "").trim().toLowerCase() && item.armName.toLowerCase() === String(row.armname ?? "").trim().toLowerCase());
         const rawGender = String(row.gender ?? "").trim().toLowerCase();
@@ -117,14 +118,19 @@ export function StudentManager({ initialStudents, classes, campus }: { initialSt
           guardianAddress: row.guardianaddress,
         };
       });
-      const response = await fetch(`/api/portal/students/import?campus=${encodeURIComponent(campus)}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ students: records }) });
-      const result = await response.json() as { error?: string; message?: string };
-      if (!response.ok) throw new Error(result.error ?? "Student batch could not be imported.");
+      // The server takes 500 rows per request, so larger files are sent in batches.
+      let summary = "";
+      for (let start = 0; start < records.length; start += 500) {
+        const response = await fetch(`/api/portal/students/import?campus=${encodeURIComponent(campus)}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ students: records.slice(start, start + 500) }) });
+        const result = await response.json() as { error?: string; message?: string };
+        if (!response.ok) throw new Error(`${result.error ?? "Student batch could not be imported."}${records.length > 500 ? ` (Batch starting at file row ${start + 2}; ${start} earlier rows were already imported. Remove them before retrying.)` : ""}`);
+        summary = records.length > 500 ? `${records.length} students imported.` : result.message ?? "";
+      }
       const rosterResponse = await fetch(`/api/portal/students?campus=${encodeURIComponent(campus)}`, { cache: "no-store" });
       const roster = await rosterResponse.json() as { students?: StudentRow[]; error?: string };
       if (!rosterResponse.ok || !roster.students) throw new Error(roster.error ?? "Import completed, but the roster could not be refreshed.");
       setStudents(roster.students);
-      setMessage(result.message ?? "Student CSV imported.");
+      setMessage(summary || "Student CSV imported.");
     } catch (importError) {
       setError(importError instanceof Error ? importError.message : "Student CSV import failed.");
     } finally {
@@ -172,8 +178,9 @@ export function StudentManager({ initialStudents, classes, campus }: { initialSt
         <div className="student-form-actions"><p>The new student and guardian link are recorded together. Medical notes are restricted to authorised campus staff.</p><button className="button button--burgundy" disabled={busy}>{busy ? "Saving student…" : "Save student record"}<span aria-hidden="true">→</span></button></div>
       </form>}
       <div className="student-table-heading"><div><p className="eyebrow eyebrow--burgundy">Campus register</p><h2>Student records</h2></div><span>{filtered.length} shown · {students.length} total</span></div>
-      {filtered.length === 0 ? <div className="workspace-empty"><span>♧</span><h3>{students.length ? "No students match this search." : "No students registered yet."}</h3><p>{students.length ? "Try another name, admission number or class." : "Create your first campus record using the registration form. No sample students are included."}</p></div> : <div className="student-table-wrap"><table className="student-table"><thead><tr><th>Student</th><th>Admission no.</th><th>Class</th><th>Parent / guardian</th><th>Contact</th><th>Status</th><th><span className="sr-only">Actions</span></th></tr></thead><tbody>{filtered.map((student) => <tr key={student.id}><td><div className="record-person"><RecordAvatar url={student.photographUrl} name={fullName(student)} /><div><strong>{fullName(student)}</strong><small>{student.dateOfBirth ? `DOB ${student.dateOfBirth}` : "Date of birth not recorded"}</small></div></div></td><td><span className="student-number">{student.admissionNumber}</span></td><td>{student.className ? `${student.className} · ${student.armName ?? "—"}` : <span className="muted-dash">Not assigned</span>}</td><td>{student.guardianName ?? "—"}<small>{student.guardianRelationship ?? ""}</small></td><td>{student.guardianPhone ? <a href={`tel:${student.guardianPhone}`}>{student.guardianPhone}</a> : "—"}<small>{student.guardianEmail ?? ""}</small></td><td><span className={`student-status student-status--${student.status}`}>{student.status}</span></td><td><span style={{ display: "inline-flex", gap: 6, flexWrap: "wrap" }}><PhotoButton campus={campus} kind="student" id={student.id} url={student.photographUrl} onError={setError} onChange={(url) => setStudents((items) => items.map((item) => item.id === student.id ? { ...item, photographUrl: url } : item))} /><button className="student-print-button" type="button" onClick={() => printIdCard(student)}>Print ID card</button></span></td></tr>)}</tbody></table></div>}
-      <div className="student-id-print" aria-hidden="true"><div className="student-id-card"><div className="student-id-card__top"><span className="student-id-card__crest">P</span><span><strong>PRINCETON SCHOOLS</strong><small>THE SPIRIT OF ACHIEVEMENT</small></span></div><div className="student-id-card__body"><div className="student-id-card__photo">{printStudent?.photographUrl ? <img src={printStudent.photographUrl} alt="" /> : <span>{printStudent ? `${printStudent.firstName[0]}${printStudent.lastName[0]}`.toUpperCase() : "PS"}</span>}</div><div><p>STUDENT IDENTIFICATION</p><h2>{printStudent ? fullName(printStudent) : "Student name"}</h2><dl><dt>Admission no.</dt><dd>{printStudent?.admissionNumber}</dd><dt>Campus / class</dt><dd>{campus}{printStudent?.className ? ` · ${printStudent.className} ${printStudent.armName ?? ""}` : ""}</dd><dt>Academic year</dt><dd>________________</dd></dl></div></div><div className="student-id-card__footer">9/33 Olatunde Omole Street · Surulere, Lagos</div></div></div>
+      {filtered.length === 0 ? <div className="workspace-empty"><span>♧</span><h3>{students.length ? "No students match this search." : "No students registered yet."}</h3><p>{students.length ? "Try another name, admission number or class." : "Create your first campus record using the registration form. No sample students are included."}</p></div> : <div className="student-table-wrap"><table className="student-table"><thead><tr><th>Student</th><th>Admission no.</th><th>Class</th><th>Parent / guardian</th><th>Contact</th><th>Status</th><th><span className="sr-only">Actions</span></th></tr></thead><tbody>{filtered.slice(0, limit).map((student) => <tr key={student.id}><td><div className="record-person"><RecordAvatar url={student.photographUrl} name={fullName(student)} /><div><strong>{fullName(student)}</strong><small>{student.dateOfBirth ? `DOB ${student.dateOfBirth}` : "Date of birth not recorded"}</small></div></div></td><td><span className="student-number">{student.admissionNumber}</span></td><td>{student.className ? `${student.className} · ${student.armName ?? "—"}` : <span className="muted-dash">Not assigned</span>}</td><td>{student.guardianName ?? "—"}<small>{student.guardianRelationship ?? ""}</small></td><td>{student.guardianPhone ? <a href={`tel:${student.guardianPhone}`}>{student.guardianPhone}</a> : "—"}<small>{student.guardianEmail ?? ""}</small></td><td><span className={`student-status student-status--${student.status}`}>{student.status}</span></td><td><span style={{ display: "inline-flex", gap: 6, flexWrap: "wrap" }}><PhotoButton campus={campus} kind="student" id={student.id} url={student.photographUrl} onError={setError} onChange={(url) => setStudents((items) => items.map((item) => item.id === student.id ? { ...item, photographUrl: url } : item))} /><button className="student-print-button" type="button" onClick={() => printIdCard(student)}>Print ID card</button></span></td></tr>)}</tbody></table></div>}
+      {filtered.length > limit && <button type="button" className="button button--burgundy" onClick={() => setLimit(limit + 200)}>Show more ({filtered.length - limit} left)</button>}
+      <div className="student-id-print" aria-hidden="true"><div className="student-id-card"><div className="student-id-card__top"><span className="student-id-card__crest"><SchoolCrest logoUrl={logoUrl} className="crest-fill" /></span><span><strong>PRINCETON SCHOOLS</strong><small>THE SPIRIT OF ACHIEVEMENT</small></span></div><div className="student-id-card__body"><div className="student-id-card__photo">{printStudent?.photographUrl ? <img src={printStudent.photographUrl} alt="" /> : <span>{printStudent ? `${printStudent.firstName[0]}${printStudent.lastName[0]}`.toUpperCase() : "PS"}</span>}</div><div><p>STUDENT IDENTIFICATION</p><h2>{printStudent ? fullName(printStudent) : "Student name"}</h2><dl><dt>Admission no.</dt><dd>{printStudent?.admissionNumber}</dd><dt>Campus / class</dt><dd>{campus}{printStudent?.className ? ` · ${printStudent.className} ${printStudent.armName ?? ""}` : ""}</dd><dt>Academic year</dt><dd>________________</dd></dl></div></div><div className="student-id-card__footer">9/33 Olatunde Omole Street · Surulere, Lagos</div></div></div>
     </div>
   );
 }

@@ -1,6 +1,8 @@
 import type { MetadataRoute } from "next";
+import { getSiteContent } from "@/lib/site-content";
 
-export default function manifest(): MetadataRoute.Manifest {
+export default async function manifest(): Promise<MetadataRoute.Manifest> {
+  const { logoUrl } = await getSiteContent();
   return {
     id: "/",
     name: "Princeton Schools",
@@ -13,7 +15,7 @@ export default function manifest(): MetadataRoute.Manifest {
     background_color: "#f8f5ef",
     theme_color: "#7b173e",
     icons: [
-      { src: "/school-icon.svg", sizes: "any", type: "image/svg+xml", purpose: "maskable" },
+      logoUrl ? { src: logoUrl, sizes: "any" } : { src: "/school-icon.svg", sizes: "any", type: "image/svg+xml", purpose: "maskable" },
     ],
     shortcuts: [
       { name: "School portal", short_name: "Portal", url: "/portal", icons: [{ src: "/school-icon.svg", sizes: "any", type: "image/svg+xml" }] },

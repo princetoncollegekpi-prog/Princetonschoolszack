@@ -1,10 +1,11 @@
+import { pageMetadata } from "@/lib/seo";
 import Link from "next/link";
 import { PublicPage } from "@/components/public-page";
 import { ensureDefaultCampuses } from "@/lib/default-campuses";
 import { getSiteContent } from "@/lib/site-content";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Our Campuses" };
+export const metadata = pageMetadata("/campuses", "Our Campuses", "Explore the Nursery School, Primary School and College divisions of Princeton Schools and choose the right stage for your child.");
 
 export default async function CampusesPage() {
   const campuses = await ensureDefaultCampuses();

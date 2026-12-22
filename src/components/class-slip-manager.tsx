@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { SchoolCrest } from "@/components/school-crest";
 
 export type SlipStudent = {
   id: string;
@@ -23,7 +24,7 @@ export type SlipStudent = {
 type ClassOption = { id: string; label: string };
 type Credential = { studentId: string; fullName: string; admissionNumber: string; username: string; password: string | null; generated: boolean };
 
-export function ClassSlipManager({ campus, classes, initialClassArmId, students, periodLabel, siteUrl }: { campus: string; classes: ClassOption[]; initialClassArmId: string; students: SlipStudent[]; periodLabel: string; siteUrl: string }) {
+export function ClassSlipManager({ campus, classes, initialClassArmId, students, periodLabel, siteUrl, school }: { school: { name: string; address: string; motto: string; logoUrl: string }; campus: string; classes: ClassOption[]; initialClassArmId: string; students: SlipStudent[]; periodLabel: string; siteUrl: string }) {
   const router = useRouter();
   const [classArmId, setClassArmId] = useState(initialClassArmId);
   const [rows, setRows] = useState(students);
@@ -82,7 +83,7 @@ export function ClassSlipManager({ campus, classes, initialClassArmId, students,
             const fullName = [student.lastName, student.middleName, student.firstName].filter(Boolean).join(" ").toUpperCase();
             return (
               <article className="student-slip" key={student.id}>
-                <header className="student-slip__school"><span className="student-slip__crest">P</span><div><strong>Princeton {campus}</strong><small>9/33 Olatunde Onimole Street, Surulere</small><em>MOTTO : The Spirit of Achievement...</em></div></header>
+                <header className="student-slip__school"><span className="student-slip__crest"><SchoolCrest logoUrl={school.logoUrl} className="crest-fill" /></span><div><strong>{school.name}</strong><small>{school.address}</small><em>MOTTO : {school.motto}</em></div></header>
                 <p className="student-slip__label">STUDENT SLIP</p>
                 <div className="student-slip__body">
                   <div className="student-slip__photo">{student.photographUrl ? <img src={student.photographUrl} alt={`${fullName} passport`} /> : <span>{student.firstName[0]}{student.lastName[0]}</span>}</div>

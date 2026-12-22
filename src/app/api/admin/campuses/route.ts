@@ -1,3 +1,4 @@
+import { isDuplicate } from "@/lib/db-errors";
 import { NextRequest, NextResponse } from "next/server";
 import { asc, eq } from "drizzle-orm";
 import { db } from "@/db";
@@ -49,7 +50,7 @@ export async function POST(request: NextRequest) {
     });
     return NextResponse.json({ ok: true, campus: created }, { status: 201 });
   } catch (error) {
-    if (typeof error === "object" && error !== null && "code" in error && error.code === "23505") return NextResponse.json({ error: "That campus URL slug already exists." }, { status: 409 });
+    if (isDuplicate(error)) return NextResponse.json({ error: "That campus URL slug already exists." }, { status: 409 });
     return NextResponse.json({ error: "The campus could not be created." }, { status: 503 });
   }
 }

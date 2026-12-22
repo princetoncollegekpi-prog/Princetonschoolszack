@@ -22,7 +22,7 @@ export default async function StudentPortalPage() {
             <section className="workspace-panel">
               <div className="workspace-panel__heading"><div><p className="eyebrow eyebrow--burgundy">Profile details</p><h2>{fullName}</h2></div></div>
               <dl className="student-profile-grid"><div><dt>Admission number</dt><dd>{student.admissionNumber}</dd></div><div><dt>Username</dt><dd>{student.username ?? "Pending"}</dd></div><div><dt>Campus</dt><dd>{student.campusName}</dd></div><div><dt>Status</dt><dd className="student-status student-status--active">{student.status}</dd></div></dl>
-              <p className="workspace-footnote">Report cards, assignments and online exams will appear here as those modules are published by the school.</p>
+              <p className="workspace-footnote">Published report cards are under Report cards. Class notes and assignments are under E-classroom.</p>
             </section>
             <section className="workspace-panel workspace-panel--feature">
               <div className="workspace-panel__heading"><div><p className="eyebrow eyebrow--burgundy">Computer-based tests</p><h2>Same login. Online and LAN.</h2></div><span className="workspace-panel__symbol">⌑</span></div>

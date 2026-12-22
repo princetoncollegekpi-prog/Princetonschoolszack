@@ -1,8 +1,9 @@
+import { pageMetadata } from "@/lib/seo";
 import Link from "next/link";
 import { PublicPage } from "@/components/public-page";
 import { getSiteContent } from "@/lib/site-content";
 
-export const metadata = { title: "About Us" };
+export const metadata = pageMetadata("/about", "About Us", "The story and values of Princeton Schools, a school community in Surulere, Lagos, nurturing the spirit of achievement since 1983.");
 
 export const dynamic = "force-dynamic";
 

@@ -1,10 +1,11 @@
+import { pageMetadata } from "@/lib/seo";
 import { and, asc, desc, eq, gt } from "drizzle-orm";
 import { PublicPage } from "@/components/public-page";
 import { db } from "@/db";
 import { announcements, schoolEvents } from "@/db/schema";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "News & Events" };
+export const metadata = pageMetadata("/news", "News & Events", "School announcements and upcoming dates from Princeton Schools Nursery, Primary and College.");
 
 export default async function NewsPage() {
   const [notices, events] = await Promise.all([
