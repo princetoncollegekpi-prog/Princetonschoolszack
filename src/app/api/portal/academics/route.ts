@@ -1,6 +1,6 @@
 import { isDuplicate } from "@/lib/db-errors";
 import { NextRequest, NextResponse } from "next/server";
-import { and, asc, eq, isNull, or } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, or } from "drizzle-orm";
 import { db } from "@/db";
 import { auditLogs, classArms, classSubjects, schoolClasses, students, subjects } from "@/db/schema";
 import { getPortalIdentity } from "@/lib/portal-auth";
@@ -40,7 +40,7 @@ export async function POST(request: NextRequest) {
   if (identity.profile.forcePasswordChange) return NextResponse.json({ error: "Change your initial password first." }, { status: 403 });
   if (!canManage(identity.role) || !identity.campus) return NextResponse.json({ error: "Your role cannot change academic structure." }, { status: 403 });
 
-  let body: { action?: unknown; name?: unknown; arms?: unknown; code?: unknown; classArmId?: unknown; subjectId?: unknown; active?: unknown; classId?: unknown };
+  let body: { action?: unknown; name?: unknown; arms?: unknown; code?: unknown; classArmId?: unknown; subjectId?: unknown; active?: unknown; classId?: unknown; classArmIds?: unknown; subjectIds?: unknown };
   try { body = await request.json(); } catch { return NextResponse.json({ error: "Submit a valid academic update." }, { status: 400 }); }
   const action = textValue(body.action, 30);
 
@@ -78,6 +78,32 @@ export async function POST(request: NextRequest) {
       if (!subject) return NextResponse.json({ error: "That subject code already exists in this campus." }, { status: 409 });
       await db.insert(auditLogs).values({ actorProfileId: identity.profile.id, campusId: identity.campus.id, action: "subject_created", entityType: "subject", entityId: subject.id, metadata: { code, name } });
       return NextResponse.json({ ok: true, subject }, { status: 201 });
+    }
+
+    if (action === "set_subjects") {
+      const ids = (value: unknown) => Array.isArray(value) ? [...new Set(value.map((id) => textValue(id, 50).toLowerCase()))] : [];
+      const armIds = ids(body.classArmIds), subjectIds = ids(body.subjectIds), active = body.active;
+      const valid = (list: string[]) => list.length > 0 && list.length <= 500 && list.every((id) => /^[0-9a-f-]{36}$/.test(id));
+      if (!valid(armIds) || !valid(subjectIds) || typeof active !== "boolean") return NextResponse.json({ error: "Choose valid classes and subjects." }, { status: 422 });
+      const campusId = identity.campus.id;
+      const [arms, found] = await Promise.all([
+        db.select({ id: classArms.id }).from(classArms).innerJoin(schoolClasses, eq(classArms.classId, schoolClasses.id))
+          .where(and(inArray(classArms.id, armIds), eq(schoolClasses.campusId, campusId), eq(classArms.active, true), eq(schoolClasses.active, true))),
+        db.select({ id: subjects.id }).from(subjects)
+          .where(and(inArray(subjects.id, subjectIds), or(isNull(subjects.campusId), eq(subjects.campusId, campusId)), eq(subjects.active, true))),
+      ]);
+      // All or nothing: one record outside this campus rejects the whole request.
+      if (arms.length !== armIds.length || found.length !== subjectIds.length) return NextResponse.json({ error: "Some classes or subjects are not available. Reload and try again." }, { status: 404 });
+      await db.transaction(async (tx) => {
+        const scope = and(inArray(classSubjects.classArmId, armIds), inArray(classSubjects.subjectId, subjectIds));
+        const existing = await tx.select({ armId: classSubjects.classArmId, subjectId: classSubjects.subjectId }).from(classSubjects).where(scope);
+        await tx.update(classSubjects).set({ active }).where(scope);
+        const have = new Set(existing.map((row) => `${row.armId}:${row.subjectId}`));
+        const missing = active ? armIds.flatMap((classArmId) => subjectIds.filter((subjectId) => !have.has(`${classArmId}:${subjectId}`)).map((subjectId) => ({ classArmId, subjectId, active: true }))) : [];
+        if (missing.length) await tx.insert(classSubjects).values(missing);
+        await tx.insert(auditLogs).values({ actorProfileId: identity.profile.id, campusId, action: "class_subjects_bulk_changed", entityType: "class_subject", entityId: campusId, metadata: { classArmIds: armIds, subjectIds, active } });
+      });
+      return NextResponse.json({ ok: true });
     }
 
     if (action === "toggle_subject") {

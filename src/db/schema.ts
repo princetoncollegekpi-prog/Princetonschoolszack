@@ -750,3 +750,9 @@ export const classroomPosts = pgTable("classroom_posts", {
   authorName: text("author_name").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/** A pupil takes every subject of their arm except those listed here. */
+export const studentSubjectExclusions = pgTable("student_subject_exclusions", {
+  studentId: uuid("student_id").notNull().references(() => students.id, { onDelete: "cascade" }),
+  subjectId: uuid("subject_id").notNull().references(() => subjects.id, { onDelete: "cascade" }),
+}, (table) => [uniqueIndex("student_subject_exclusions_unique").on(table.studentId, table.subjectId)]);

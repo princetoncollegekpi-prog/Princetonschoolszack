@@ -1,7 +1,9 @@
 "use client";
 
 import { SchoolCrest } from "@/components/school-crest";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { SelectAllCheckbox } from "@/components/select-all";
 import { PhotoButton, RecordAvatar } from "@/components/record-photo";
 
 type StudentRow = {
@@ -53,10 +55,78 @@ export function StudentManager({ initialStudents, classes, campus, logoUrl }: { 
   const [message, setMessage] = useState("");
   const [printStudent, setPrintStudent] = useState<StudentRow | null>(null);
 
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [filters, setFilters] = useState({ className: "", classArmId: "", gender: "", status: "" });
+
+  const [choices, setChoices] = useState<{ subjects: { id: string; name: string; code: string }[]; exclusions: { studentId: string; subjectId: string }[] }>({ subjects: [], exclusions: [] });
+  const subjectsUrl = `/api/portal/students/subjects?campus=${encodeURIComponent(campus)}`;
+  useEffect(() => {
+    void fetch(subjectsUrl).then(async (response) => { if (response.ok) setChoices(await response.json()); else setError("Subject choices could not be loaded."); }).catch(() => setError("Subject choices could not be loaded."));
+  }, [subjectsUrl]);
+
+  async function assignSubject(subjectId: string, takes: boolean) {
+    const name = choices.subjects.find((item) => item.id === subjectId)?.name;
+    if (!window.confirm(`Mark ${chosen.length} student(s) as ${takes ? "taking" : "NOT taking"} ${name}?${hidden ? ` ${hidden} of them are hidden by the current search or filters.` : ""}`)) return;
+    setBusy(true); setError(""); setMessage("");
+    try {
+      const response = await fetch(subjectsUrl, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids: chosen.map((student) => student.id), subjectId, takes }) });
+      if (!response.ok) throw new Error("Subject choices could not be saved.");
+      setChoices((current) => ({ ...current, exclusions: [...current.exclusions.filter((item) => item.subjectId !== subjectId || !picked.has(item.studentId)), ...(takes ? [] : chosen.map((student) => ({ studentId: student.id, subjectId })))] }));
+      setMessage(`${name} updated for ${chosen.length} student(s).`);
+    } catch (subjectError) { setError(subjectError instanceof Error ? subjectError.message : "Subject choices could not be saved."); }
+    finally { setBusy(false); }
+  }
+
+  const notTaking = (studentId: string) => choices.exclusions.filter((item) => item.studentId === studentId).map((item) => choices.subjects.find((subject) => subject.id === item.subjectId)?.code).filter(Boolean).join(", ");
+
   const filtered = useMemo(() => students.filter((student) => {
     const text = `${student.firstName} ${student.middleName ?? ""} ${student.lastName} ${student.admissionNumber} ${student.className ?? ""}`.toLowerCase();
-    return text.includes(query.toLowerCase().trim());
-  }), [students, query]);
+    return text.includes(query.toLowerCase().trim())
+      && (!filters.className || student.className === filters.className)
+      && (!filters.classArmId || student.classArmId === filters.classArmId)
+      && (!filters.gender || student.gender === filters.gender)
+      && (!filters.status || student.status === filters.status);
+  }), [students, query, filters]);
+
+  const chosen = students.filter((student) => picked.has(student.id));
+  const shown = filtered.slice(0, limit);
+  const hidden = chosen.length - filtered.filter((student) => picked.has(student.id)).length;
+
+  function select(rows: StudentRow[], on: boolean) {
+    setPicked((current) => {
+      const next = new Set(current);
+      for (const row of rows) if (on) next.add(row.id); else next.delete(row.id);
+      return next;
+    });
+  }
+
+  async function applyBulk(change: { classArmId?: string; status?: string }, description: string) {
+    if (!window.confirm(`${description} for ${chosen.length} student(s)?${hidden ? ` ${hidden} of them are hidden by the current search or filters.` : ""}`)) return;
+    setBusy(true); setError(""); setMessage("");
+    try {
+      const response = await fetch(`/api/portal/students?campus=${encodeURIComponent(campus)}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids: chosen.map((student) => student.id), ...change }) });
+      const result = await response.json() as { error?: string };
+      if (!response.ok) throw new Error(result.error ?? "The student records could not be saved.");
+      const arm = classes.find((option) => option.id === change.classArmId);
+      setStudents((items) => items.map((item) => picked.has(item.id) ? { ...item, ...change, ...(arm ? { className: arm.className, armName: arm.armName } : {}) } : item));
+      setMessage(`${chosen.length} student record(s) updated.`);
+      setPicked(new Set());
+    } catch (bulkError) { setError(bulkError instanceof Error ? bulkError.message : "The student records could not be saved."); }
+    finally { setBusy(false); }
+  }
+
+  function exportChosen() {
+    // A leading quote stops spreadsheet programs running a cell as a formula.
+    const cell = (input: string | null | undefined) => `"${(input ?? "").replace(/^[=+\-@\t\r]/, "'$&").replace(/"/g, '""')}"`;
+    const rows = [["Admission number", "First name", "Middle name", "Surname", "Gender", "Class", "Arm", "Status", "Guardian", "Phone", "Email"],
+      ...chosen.map((s) => [s.admissionNumber, s.firstName, s.middleName, s.lastName, s.gender, s.className, s.armName, s.status, s.guardianName, s.guardianPhone, s.guardianEmail])];
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob(["\ufeff" + rows.map((row) => row.map(cell).join(",")).join("\r\n")], { type: "text/csv" }));
+    link.download = "students.csv"; link.click(); URL.revokeObjectURL(link.href);
+  }
+
+  const filterSelect = (key: keyof typeof filters, label: string, options: [string, string][]) =>
+    <select aria-label={label} value={filters[key]} onChange={(event) => setFilters((current) => ({ ...current, [key]: event.target.value }))}><option value="">{label}: all</option>{options.map(([id, text]) => <option key={id} value={id}>{text}</option>)}</select>;
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -139,11 +209,29 @@ export function StudentManager({ initialStudents, classes, campus, logoUrl }: { 
   }
 
   function printIdCard(student: StudentRow) {
+    setPrintJob(null);
     setPrintStudent(student);
     window.setTimeout(() => window.print(), 180);
   }
 
+  const [printJob, setPrintJob] = useState<"cards" | "list" | null>(null);
+  useEffect(() => {
+    if (!printJob) return;
+    let cancelled = false;
+    const done = () => setPrintJob(null);
+    window.addEventListener("afterprint", done);
+    // Photos must finish loading or they print as empty boxes.
+    void Promise.all(Array.from(document.querySelectorAll<HTMLImageElement>(".bulk-print img"), (img) => img.decode().catch(() => {}))).then(() => { if (!cancelled) window.print(); });
+    return () => { cancelled = true; window.removeEventListener("afterprint", done); };
+  }, [printJob]);
+
+  function printChosen(job: "cards" | "list") {
+    if (window.confirm(`Prepare ${job === "cards" ? "ID cards" : "a student list"} for ${chosen.length} student(s)?${hidden ? ` ${hidden} of them are hidden by the current search or filters.` : ""}`)) setPrintJob(job);
+  }
+
   const fullName = (student: StudentRow) => [student.firstName, student.middleName, student.lastName].filter(Boolean).join(" ");
+
+  const idCard = (student: StudentRow | null) => <div className="student-id-card"><div className="student-id-card__top"><span className="student-id-card__crest"><SchoolCrest logoUrl={logoUrl} className="crest-fill" /></span><span><strong>PRINCETON SCHOOLS</strong><small>THE SPIRIT OF ACHIEVEMENT</small></span></div><div className="student-id-card__body"><div className="student-id-card__photo">{student?.photographUrl ? <img src={student.photographUrl} alt="" /> : <span>{student ? `${student.firstName[0]}${student.lastName[0]}`.toUpperCase() : "PS"}</span>}</div><div><p>STUDENT IDENTIFICATION</p><h2>{student ? fullName(student) : "Student name"}</h2><dl><dt>Admission no.</dt><dd>{student?.admissionNumber}</dd><dt>Campus / class</dt><dd>{campus}{student?.className ? ` · ${student.className} ${student.armName ?? ""}` : ""}</dd><dt>Academic year</dt><dd>________________</dd></dl></div></div><div className="student-id-card__footer">9/33 Olatunde Omole Street · Surulere, Lagos</div></div>;
 
   return (
     <div className="student-manager">
@@ -178,9 +266,33 @@ export function StudentManager({ initialStudents, classes, campus, logoUrl }: { 
         <div className="student-form-actions"><p>The new student and guardian link are recorded together. Medical notes are restricted to authorised campus staff.</p><button className="button button--burgundy" disabled={busy}>{busy ? "Saving student…" : "Save student record"}<span aria-hidden="true">→</span></button></div>
       </form>}
       <div className="student-table-heading"><div><p className="eyebrow eyebrow--burgundy">Campus register</p><h2>Student records</h2></div><span>{filtered.length} shown · {students.length} total</span></div>
-      {filtered.length === 0 ? <div className="workspace-empty"><span>♧</span><h3>{students.length ? "No students match this search." : "No students registered yet."}</h3><p>{students.length ? "Try another name, admission number or class." : "Create your first campus record using the registration form. No sample students are included."}</p></div> : <div className="student-table-wrap"><table className="student-table"><thead><tr><th>Student</th><th>Admission no.</th><th>Class</th><th>Parent / guardian</th><th>Contact</th><th>Status</th><th><span className="sr-only">Actions</span></th></tr></thead><tbody>{filtered.slice(0, limit).map((student) => <tr key={student.id}><td><div className="record-person"><RecordAvatar url={student.photographUrl} name={fullName(student)} /><div><strong>{fullName(student)}</strong><small>{student.dateOfBirth ? `DOB ${student.dateOfBirth}` : "Date of birth not recorded"}</small></div></div></td><td><span className="student-number">{student.admissionNumber}</span></td><td>{student.className ? `${student.className} · ${student.armName ?? "—"}` : <span className="muted-dash">Not assigned</span>}</td><td>{student.guardianName ?? "—"}<small>{student.guardianRelationship ?? ""}</small></td><td>{student.guardianPhone ? <a href={`tel:${student.guardianPhone}`}>{student.guardianPhone}</a> : "—"}<small>{student.guardianEmail ?? ""}</small></td><td><span className={`student-status student-status--${student.status}`}>{student.status}</span></td><td><span style={{ display: "inline-flex", gap: 6, flexWrap: "wrap" }}><PhotoButton campus={campus} kind="student" id={student.id} url={student.photographUrl} onError={setError} onChange={(url) => setStudents((items) => items.map((item) => item.id === student.id ? { ...item, photographUrl: url } : item))} /><button className="student-print-button" type="button" onClick={() => printIdCard(student)}>Print ID card</button></span></td></tr>)}</tbody></table></div>}
+      <div className="select-all">
+        {filterSelect("className", "Class", [...new Set(classes.map((item) => item.className))].map((name) => [name, name]))}
+        {filterSelect("classArmId", "Arm", classes.map((item) => [item.id, `${item.className} · ${item.armName}`]))}
+        {filterSelect("gender", "Gender", [["Female", "Female"], ["Male", "Male"]])}
+        {filterSelect("status", "Status", ["active", "graduated", "withdrawn", "transferred"].map((s) => [s, s]))}
+      </div>
+      <SelectAllCheckbox label={`Select all ${filtered.length} matching`} selected={chosen.length - hidden} total={filtered.length} disabled={busy} onChange={(on) => select(filtered, on)} />
+      <div className="select-all">
+        {filtered.length > shown.length && <button type="button" onClick={() => select(shown, true)}>Select the {shown.length} on screen</button>}
+        <button type="button" disabled={busy} onClick={() => setPicked((current) => { const next = new Set(current); for (const s of filtered) if (!next.delete(s.id)) next.add(s.id); return next; })}>Invert selection</button>
+        {chosen.length > 0 && <>
+          <strong>{chosen.length} selected{hidden ? ` (${hidden} hidden by filters)` : ""}</strong>
+          <button type="button" onClick={() => setPicked(new Set())}>Clear all</button>
+          <select aria-label="Move selected to class" value="" disabled={busy} onChange={(event) => { const arm = classes.find((item) => item.id === event.target.value); if (arm) void applyBulk({ classArmId: arm.id }, `Move to ${arm.className} · ${arm.armName}`); }}><option value="">Move to class…</option>{classes.map((item) => <option key={item.id} value={item.id}>{item.className} · {item.armName}</option>)}</select>
+          <select aria-label="Set status of selected" value="" disabled={busy} onChange={(event) => { if (event.target.value) void applyBulk({ status: event.target.value }, `Set status to ${event.target.value}`); }}><option value="">Set status…</option>{["active", "graduated", "withdrawn", "transferred"].map((s) => <option key={s}>{s}</option>)}</select>
+          {[false, true].map((takes) => <select key={String(takes)} aria-label={takes ? "Restore a subject" : "Remove a subject"} value="" disabled={busy} onChange={(event) => { if (event.target.value) void assignSubject(event.target.value, takes); }}><option value="">{takes ? "Takes subject…" : "Does not take…"}</option>{choices.subjects.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select>)}
+          <button type="button" onClick={exportChosen}>Export CSV</button>
+          <button type="button" onClick={() => printChosen("cards")}>Print ID cards</button>
+          <button type="button" onClick={() => printChosen("list")}>Print student list</button>
+        </>}
+      </div>
+      {filtered.length === 0 ? <div className="workspace-empty"><span>♧</span><h3>{students.length ? "No students match this search." : "No students registered yet."}</h3><p>{students.length ? "Try another name, admission number or class." : "Create your first campus record using the registration form. No sample students are included."}</p></div> : <div className="student-table-wrap"><table className="student-table"><thead><tr><th><span className="sr-only">Select</span></th><th>Student</th><th>Admission no.</th><th>Class</th><th>Parent / guardian</th><th>Contact</th><th>Status</th><th><span className="sr-only">Actions</span></th></tr></thead><tbody>{shown.map((student) => <tr key={student.id}><td><input type="checkbox" aria-label={`Select ${fullName(student)}`} disabled={busy} checked={picked.has(student.id)} onChange={(event) => select([student], event.target.checked)} /></td><td><div className="record-person"><RecordAvatar url={student.photographUrl} name={fullName(student)} /><div><strong>{fullName(student)}</strong><small>{student.dateOfBirth ? `DOB ${student.dateOfBirth}` : "Date of birth not recorded"}</small></div></div></td><td><span className="student-number">{student.admissionNumber}</span></td><td>{student.className ? `${student.className} · ${student.armName ?? "—"}` : <span className="muted-dash">Not assigned</span>}{notTaking(student.id) && <small>Not taking: {notTaking(student.id)}</small>}</td><td>{student.guardianName ?? "—"}<small>{student.guardianRelationship ?? ""}</small></td><td>{student.guardianPhone ? <a href={`tel:${student.guardianPhone}`}>{student.guardianPhone}</a> : "—"}<small>{student.guardianEmail ?? ""}</small></td><td><span className={`student-status student-status--${student.status}`}>{student.status}</span></td><td><span style={{ display: "inline-flex", gap: 6, flexWrap: "wrap" }}><PhotoButton campus={campus} kind="student" id={student.id} url={student.photographUrl} onError={setError} onChange={(url) => setStudents((items) => items.map((item) => item.id === student.id ? { ...item, photographUrl: url } : item))} /><button className="student-print-button" type="button" onClick={() => printIdCard(student)}>Print ID card</button></span></td></tr>)}</tbody></table></div>}
       {filtered.length > limit && <button type="button" className="button button--burgundy" onClick={() => setLimit(limit + 200)}>Show more ({filtered.length - limit} left)</button>}
-      <div className="student-id-print" aria-hidden="true"><div className="student-id-card"><div className="student-id-card__top"><span className="student-id-card__crest"><SchoolCrest logoUrl={logoUrl} className="crest-fill" /></span><span><strong>PRINCETON SCHOOLS</strong><small>THE SPIRIT OF ACHIEVEMENT</small></span></div><div className="student-id-card__body"><div className="student-id-card__photo">{printStudent?.photographUrl ? <img src={printStudent.photographUrl} alt="" /> : <span>{printStudent ? `${printStudent.firstName[0]}${printStudent.lastName[0]}`.toUpperCase() : "PS"}</span>}</div><div><p>STUDENT IDENTIFICATION</p><h2>{printStudent ? fullName(printStudent) : "Student name"}</h2><dl><dt>Admission no.</dt><dd>{printStudent?.admissionNumber}</dd><dt>Campus / class</dt><dd>{campus}{printStudent?.className ? ` · ${printStudent.className} ${printStudent.armName ?? ""}` : ""}</dd><dt>Academic year</dt><dd>________________</dd></dl></div></div><div className="student-id-card__footer">9/33 Olatunde Omole Street · Surulere, Lagos</div></div></div>
+      {printJob && createPortal(<div className="bulk-print">{printJob === "cards"
+        ? <div className="bulk-print__cards">{chosen.map((student) => <div key={student.id}>{idCard(student)}</div>)}</div>
+        : <><h2>Student list ({chosen.length})</h2><table><thead><tr><th>Admission no.</th><th>Name</th><th>Gender</th><th>Class</th><th>Status</th><th>Guardian</th><th>Phone</th></tr></thead><tbody>{chosen.map((s) => <tr key={s.id}><td>{s.admissionNumber}</td><td>{fullName(s)}</td><td>{s.gender ?? "—"}</td><td>{s.className ? `${s.className} · ${s.armName ?? ""}` : "—"}</td><td>{s.status}</td><td>{s.guardianName ?? "—"}</td><td>{s.guardianPhone ?? "—"}</td></tr>)}</tbody></table></>}</div>, document.body)}
+      <div className="student-id-print" aria-hidden="true">{idCard(printStudent)}</div>
     </div>
   );
 }

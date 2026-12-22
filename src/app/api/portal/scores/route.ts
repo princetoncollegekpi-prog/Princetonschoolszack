@@ -1,7 +1,7 @@
 import { and, asc, eq, inArray, max } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
-import { academicSessions, academicTerms, assessmentScores, assessments, auditLogs, classArms, classSubjects, componentScores, feeInvoices, reportCards, reportTypes, schoolClasses, staff, students, subjects, teacherAssignments } from "@/db/schema";
+import { academicSessions, academicTerms, assessmentScores, assessments, auditLogs, classArms, classSubjects, componentScores, feeInvoices, reportCards, reportTypes, schoolClasses, staff, students, studentSubjectExclusions, subjects, teacherAssignments } from "@/db/schema";
 import { isUuid, text } from "@/lib/admin-guard";
 import { getPortalIdentity } from "@/lib/portal-auth";
 
@@ -39,6 +39,10 @@ export async function GET(request: NextRequest) {
       .from(students).where(and(eq(students.campusId, c.campusId), eq(students.classArmId, classArmId), eq(students.status, "active"))).orderBy(asc(students.lastName), asc(students.firstName));
     scores = await db.select({ assessmentId: componentScores.assessmentId, studentId: componentScores.studentId, score: componentScores.score }).from(componentScores)
       .where(and(eq(componentScores.classArmId, classArmId), eq(componentScores.subjectId, subjectId)));
+    // Leave out pupils who don't take this subject, but never hide one who already has a score.
+    const out = new Set((await db.select({ id: studentSubjectExclusions.studentId }).from(studentSubjectExclusions).where(eq(studentSubjectExclusions.subjectId, subjectId))).map((row) => row.id));
+    for (const row of scores as { studentId: string }[]) out.delete(row.studentId);
+    pupils = (pupils as { id: string }[]).filter((pupil) => !out.has(pupil.id));
   }
   return NextResponse.json({ manager: c.manager, pairs: c.pairs, terms: c.terms, assessments: c.list, pupils, scores });
 }

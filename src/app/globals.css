@@ -1090,3 +1090,21 @@ img, svg { display: block; }
   .sheet th, .sheet td { padding: 0 4px; }
   .sheet-behaviour { font-size: 9px; break-inside: avoid; }
 }
+
+.select-all { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 6px 15px; margin-bottom: 8px; font-size: 12px; color: var(--navy); }
+.select-all label { display: flex; align-items: center; gap: 9px; min-height: 36px; font-weight: 700; cursor: pointer; }
+.select-all input { width: 18px; height: 18px; accent-color: var(--navy); }
+.select-all button { border: 0; background: none; color: var(--burgundy); text-decoration: underline; cursor: pointer; min-height: 36px; }
+
+.bulk-print { display: none; }
+@media print {
+  body:has(> .bulk-print) > *:not(.bulk-print) { display: none !important; }
+  body:has(> .bulk-print) .bulk-print, body:has(> .bulk-print) .bulk-print * { visibility: visible !important; }
+  body > .bulk-print { display: block; color: #102d61; background: #fff; }
+  .bulk-print__cards { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; }
+  .bulk-print__cards > div { break-inside: avoid; }
+  .bulk-print .student-id-card { width: 100%; }
+  .bulk-print table { width: 100%; border-collapse: collapse; font-size: 10px; }
+  .bulk-print th, .bulk-print td { border: 1px solid #ccd3dd; padding: 4px; text-align: left; }
+  .bulk-print tr { break-inside: avoid; }
+}

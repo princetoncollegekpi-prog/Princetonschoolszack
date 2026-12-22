@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { SelectAllCheckbox } from "@/components/select-all";
 
 type ClassArm = { id: string; classId: string; className: string; armName: string };
 type Subject = { id: string; code: string; name: string };
@@ -85,6 +86,30 @@ export function AcademicManager({ initialArms, initialSubjects, initialAllocatio
     }
   }
 
+  async function setMany(classArmIds: string[], active: boolean, scope: string) {
+    const subjectIds = subjects.map((subject) => subject.id);
+    const changes = classArmIds.flatMap((classArmId) => subjectIds.map((subjectId) => ({ classArmId, subjectId, active })))
+      .filter((change) => isAllocated(change.classArmId, change.subjectId) !== active);
+    if (!changes.length || !window.confirm(`${active ? "Allocate" : "Remove"} ${changes.length} subject allocation(s) ${active ? "to" : "from"} ${scope}? This saves immediately.`)) return;
+    setBusy(true); setError(""); setMessage("");
+    try {
+      await send({ action: "set_subjects", classArmIds, subjectIds, active });
+      const changed = new Set(changes.map((c) => `${c.classArmId}:${c.subjectId}`));
+      setAllocations((current) => [...current.filter((item) => !changed.has(`${item.classArmId}:${item.subjectId}`)), ...changes]);
+      setMessage(`${changes.length} allocation(s) saved for ${scope}.`);
+    } catch (bulkError) { setError(bulkError instanceof Error ? bulkError.message : "Allocations could not be saved."); }
+    finally { setBusy(false); }
+  }
+
+  function isAllocated(classArmId: string, subjectId: string) {
+    return allocations.some((item) => item.classArmId === classArmId && item.subjectId === subjectId && item.active);
+  }
+
+  function master(label: string, armIds: string[], scope: string) {
+    const selected = armIds.reduce((sum, armId) => sum + subjects.filter((subject) => isAllocated(armId, subject.id)).length, 0);
+    return <SelectAllCheckbox label={label} selected={selected} total={armIds.length * subjects.length} disabled={busy} onChange={(active) => void setMany(armIds, active, scope)} />;
+  }
+
   return (
     <div className="academic-manager">
       <div className="academic-actions"><div><button className="button button--burgundy" type="button" onClick={() => { setClassOpen((open) => !open); setSubjectOpen(false); }}>+ Create class & arms</button><button className="button button--outline-academic" type="button" onClick={() => { setSubjectOpen((open) => !open); setClassOpen(false); }}>+ Add a subject</button></div><span>Changes save to this campus immediately.</span></div>
@@ -93,7 +118,7 @@ export function AcademicManager({ initialArms, initialSubjects, initialAllocatio
       {subjectOpen && <form className="academic-form" onSubmit={createSubject}><div><p className="eyebrow eyebrow--dark">Subject list</p><h3>Add a campus subject.</h3></div><div className="form-grid"><label className="field"><span>Subject code <b>*</b></span><input name="code" maxLength={30} placeholder="e.g. ENG" required /></label><label className="field"><span>Subject name <b>*</b></span><input name="name" maxLength={120} placeholder="e.g. English Language" required /></label></div><button className="button button--burgundy" disabled={busy}>{busy ? "Saving…" : "Add subject"}</button></form>}
       <section className="allocation-panel"><div className="allocation-panel__heading"><div><p className="eyebrow eyebrow--burgundy"><span className="eyebrow__line" />Academic structure</p><h2>Classes, arms & subjects</h2></div><span>{classGroups.length} classes · {subjects.length} subjects</span></div>
         <div className="allocation-note"><span>◈</span><p>Tick a subject to allocate it to one class arm. Allocation changes affect only this list; student records, staff assignments and saved assessment history are retained.</p></div>
-        {classGroups.length === 0 ? <div className="workspace-empty"><span>▦</span><h3>No classes configured.</h3><p>Create a campus class and its arms first, then allocate subjects from the list.</p></div> : subjects.length === 0 ? <div className="workspace-empty"><span>✳</span><h3>No subjects configured.</h3><p>Add the subjects offered at this campus to start building class allocations.</p></div> : <div className="class-allocation-list">{classGroups.map((group) => <section className="class-allocation-group" key={group.classId}><div className="class-allocation-group__title"><span className="class-allocation-group__icon">▦</span><div><h3>{group.className}</h3><p>{group.arms.length} class arm{group.arms.length === 1 ? "" : "s"}</p></div></div>{group.arms.map((arm) => <div className="class-arm-allocation" key={arm.id}><div className="class-arm-allocation__label"><strong>{group.className} · {arm.armName}</strong><span>Subjects offered</span></div><div className="subject-check-grid">{subjects.map((subject) => { const allocated = allocations.some((item) => item.classArmId === arm.id && item.subjectId === subject.id && item.active); return <label className={allocated ? "subject-check subject-check--active" : "subject-check"} key={`${arm.id}-${subject.id}`}><input type="checkbox" checked={allocated} onChange={(event) => void toggle(arm.id, subject.id, event.target.checked)} /><span>{subject.name}<small>{subject.code}</small></span></label>; })}</div></div>)}</section>)}</div>}
+        {classGroups.length === 0 ? <div className="workspace-empty"><span>▦</span><h3>No classes configured.</h3><p>Create a campus class and its arms first, then allocate subjects from the list.</p></div> : subjects.length === 0 ? <div className="workspace-empty"><span>✳</span><h3>No subjects configured.</h3><p>Add the subjects offered at this campus to start building class allocations.</p></div> : <div className="class-allocation-list">{master("Select all subjects in every class", arms.map((arm) => arm.id), "all classes")}{classGroups.map((group) => <section className="class-allocation-group" key={group.classId}><div className="class-allocation-group__title"><span className="class-allocation-group__icon">▦</span><div><h3>{group.className}</h3><p>{group.arms.length} class arm{group.arms.length === 1 ? "" : "s"}</p></div></div>{master(`Select all subjects in ${group.className}`, group.arms.map((arm) => arm.id), group.className)}{group.arms.map((arm) => <div className="class-arm-allocation" key={arm.id}><div className="class-arm-allocation__label"><strong>{group.className} · {arm.armName}</strong><span>Subjects offered</span></div>{master("Select all subjects in this arm", [arm.id], `${group.className} · ${arm.armName}`)}<div className="subject-check-grid">{subjects.map((subject) => { const allocated = isAllocated(arm.id, subject.id); return <label className={allocated ? "subject-check subject-check--active" : "subject-check"} key={`${arm.id}-${subject.id}`}><input type="checkbox" disabled={busy} checked={allocated} onChange={(event) => void toggle(arm.id, subject.id, event.target.checked)} /><span>{subject.name}<small>{subject.code}</small></span></label>; })}</div></div>)}</section>)}</div>}
       </section>
     </div>
   );

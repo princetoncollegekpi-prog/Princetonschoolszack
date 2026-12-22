@@ -1,6 +1,6 @@
 import { isDuplicate } from "@/lib/db-errors";
 import { NextRequest, NextResponse } from "next/server";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
 import { auditLogs, classArms, guardians, schoolClasses, studentGuardians, students } from "@/db/schema";
 import { getPortalIdentity } from "@/lib/portal-auth";
@@ -133,6 +133,7 @@ export async function PATCH(request: NextRequest) {
 
   let body: Record<string, unknown>;
   try { body = await request.json(); } catch { return NextResponse.json({ error: "Submit a valid student record." }, { status: 400 }); }
+  if (body && Array.isArray(body.ids)) return bulkUpdate(body, identity.profile.id, identity.campus.id);
   const id = value(body.id, 50);
   const firstName = value(body.firstName, 80);
   const middleName = value(body.middleName, 80);
@@ -158,5 +159,37 @@ export async function PATCH(request: NextRequest) {
   } catch (error) {
     console.error("Student update failed", error);
     return NextResponse.json({ error: "The student record could not be saved." }, { status: 503 });
+  }
+}
+
+/** Moves many pupils to one arm, or gives them one status. All or nothing. */
+async function bulkUpdate(body: Record<string, unknown>, actorProfileId: string, campusId: string) {
+  const uuid = /^[0-9a-f-]{36}$/;
+  const ids = [...new Set((body.ids as unknown[]).map((id) => value(id, 50).toLowerCase()))];
+  const classArmId = value(body.classArmId, 50);
+  const status = (["active", "graduated", "withdrawn", "transferred"] as const).find((item) => item === body.status);
+  if (!ids.length || ids.length > 5000 || !ids.every((id) => uuid.test(id)) || Boolean(classArmId) === Boolean(status) || (classArmId && !uuid.test(classArmId))) {
+    return NextResponse.json({ error: "Select pupils and one change to make." }, { status: 422 });
+  }
+  try {
+    if (classArmId) {
+      const [arm] = await db.select({ id: classArms.id }).from(classArms).innerJoin(schoolClasses, eq(classArms.classId, schoolClasses.id))
+        .where(and(eq(classArms.id, classArmId), eq(schoolClasses.campusId, campusId), eq(classArms.active, true), eq(schoolClasses.active, true))).limit(1);
+      if (!arm) return NextResponse.json({ error: "Choose a class in this campus." }, { status: 422 });
+    }
+    const scope = and(inArray(students.id, ids), eq(students.campusId, campusId));
+    const done = await db.transaction(async (tx) => {
+      const current = await tx.select({ id: students.id, classArmId: students.classArmId, status: students.status }).from(students).where(scope).for("update");
+      if (current.length !== ids.length) return false;
+      await tx.update(students).set(status ? { status } : { classArmId }).where(scope);
+      // One audit row per pupil keeps the previous values for each.
+      await tx.insert(auditLogs).values(current.map((pupil) => ({ actorProfileId, campusId, action: "student_updated", entityType: "student", entityId: pupil.id, metadata: { bulk: true, previousClassArmId: pupil.classArmId, previousStatus: pupil.status, classArmId: classArmId || pupil.classArmId, status: status ?? pupil.status } })));
+      return true;
+    });
+    if (!done) return NextResponse.json({ error: "Some pupils are not in this campus. Reload and try again." }, { status: 404 });
+    return NextResponse.json({ ok: true });
+  } catch (error) {
+    console.error("Bulk student update failed", error);
+    return NextResponse.json({ error: "The student records could not be saved." }, { status: 503 });
   }
 }
