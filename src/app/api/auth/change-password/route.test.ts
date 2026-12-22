@@ -41,9 +41,9 @@ describe("POST /api/auth/change-password", () => {
     expect(updateCalls).toHaveLength(0);
   });
 
-  it("rejects malformed JSON and too-short passwords", async () => {
+  it("rejects malformed JSON and empty passwords", async () => {
     expect((await POST(request("{not json"))).status).toBe(400);
-    expect((await POST(request({ password: "short" }))).status).toBe(422);
+    expect((await POST(request({ password: "" }))).status).toBe(422);
     expect((await POST(request({ password: 12345678901234 }))).status).toBe(422);
     expect(updateCalls).toHaveLength(0);
   });

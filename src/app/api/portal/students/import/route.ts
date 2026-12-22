@@ -1,3 +1,4 @@
+import { remember } from "@/lib/password-vault";
 import { isDuplicate } from "@/lib/db-errors";
 import { randomUUID } from "node:crypto";
 import { and, eq, inArray } from "drizzle-orm";
@@ -59,7 +60,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: `CSV row ${row.rowNumber} has invalid required student, date, gender or guardian fields. No records were imported.` }, { status: 422 });
     }
     if (row.username && !/^[a-z0-9._-]{3,60}$/.test(row.username)) return NextResponse.json({ error: `CSV row ${row.rowNumber} has an invalid username. Use 3–60 lowercase letters, numbers, dots, hyphens or underscores.` }, { status: 422 });
-    if (row.password && (row.password.length < 6 || row.password.length > 128)) return NextResponse.json({ error: `CSV row ${row.rowNumber} has a password outside the 6–128 character policy.` }, { status: 422 });
+    if (row.password && row.password.length > 128) return NextResponse.json({ error: `CSV row ${row.rowNumber} has a password outside the 128 character policy.` }, { status: 422 });
     if (row.classArmId && !/^[0-9a-f-]{36}$/i.test(row.classArmId)) return NextResponse.json({ error: `CSV row ${row.rowNumber} has an invalid class-arm ID. No records were imported.` }, { status: 422 });
   }
 
@@ -105,6 +106,7 @@ export async function POST(request: NextRequest) {
       await tx.insert(auditLogs).values({ actorProfileId: identity.profile.id, campusId: identity.campus!.id, action: "students_bulk_imported", entityType: "student_import", metadata: { imported: studentEntries.length, skipped, admissionNumbers: studentEntries.map((student) => student.admissionNumber) } });
       return studentEntries.map(({ id, admissionNumber }) => ({ id, admissionNumber }));
     });
+    for (const entry of imported) { const password = newRows.find((row) => row.admissionNumber === entry.admissionNumber)?.password; if (password) await remember(entry.id, password); }
     return NextResponse.json({ ok: true, created: imported.length, skipped, message: `${imported.length} student records and guardian links imported; ${skipped} duplicate admission numbers skipped.` }, { status: 201 });
   } catch (error) {
     if (isDuplicate(error)) return NextResponse.json({ error: "A duplicate admission number appeared during import. No batch records were changed; review the CSV and retry." }, { status: 409 });

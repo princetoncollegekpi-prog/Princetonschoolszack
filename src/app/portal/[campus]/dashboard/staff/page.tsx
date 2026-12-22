@@ -6,6 +6,7 @@ import { StaffAccessManager } from "@/components/staff-access-manager";
 import { db } from "@/db";
 import { staff } from "@/db/schema";
 import { getPortalIdentity } from "@/lib/portal-auth";
+import { StaffPasswords } from "@/components/staff-passwords";
 import { CampusShell } from "@/components/campus-shell";
 
 export const dynamic = "force-dynamic";
@@ -21,6 +22,6 @@ export default async function CampusStaffPage({ params }: { params: Promise<{ ca
 
   return (
     <CampusShell slug={slug} campus={identity.campus} role={identity.role} active="staff" pageLabel="Staff" pageSubtitle="Staff directory">
-        <div className="workspace-content"><div className="workspace-page-heading"><div><p className="eyebrow eyebrow--burgundy"><span className="eyebrow__line" />Staff management</p><h1>Campus staff directory.</h1><p>Register staff individually or import a CSV roster in one batch.</p></div><div className="workspace-page-heading__count"><strong>{staffRows.length}</strong><span>staff records</span></div></div><div className="inbox-privacy-note"><span aria-hidden="true">◈</span><p>Imported staff records have no login until you give them a role under Logins and roles.</p></div><StaffManager campus={slug} /><StaffAccessManager campus={slug} /><TeacherAssignmentManager campus={slug} /></div></CampusShell>
+        <div className="workspace-content"><div className="workspace-page-heading"><div><p className="eyebrow eyebrow--burgundy"><span className="eyebrow__line" />Staff management</p><h1>Campus staff directory.</h1><p>Register staff individually or import a CSV roster in one batch.</p></div><div className="workspace-page-heading__count"><strong>{staffRows.length}</strong><span>staff records</span></div></div><div className="inbox-privacy-note"><span aria-hidden="true">◈</span><p>Imported staff records have no login until you give them a role under Logins and roles.</p></div><StaffManager campus={slug} /><StaffAccessManager campus={slug} /><StaffPasswords campus={slug} /><TeacherAssignmentManager campus={slug} /></div></CampusShell>
   );
 }

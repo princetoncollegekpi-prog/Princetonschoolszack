@@ -15,7 +15,6 @@ export function PasswordChangeForm({ redirectTo }: { redirectTo: string }) {
     const password = String(form.get("password") ?? "");
     const confirmation = String(form.get("confirmation") ?? "");
     if (password !== confirmation) return setError("The passwords do not match.");
-    if (password.length < 12) return setError("Use at least 12 characters for your new password.");
     setBusy(true);
     try {
       const response = await fetch("/api/auth/change-password", {
@@ -36,8 +35,8 @@ export function PasswordChangeForm({ redirectTo }: { redirectTo: string }) {
 
   return (
     <form className="portal-login-form" onSubmit={submit}>
-      <label className="field"><span>New password</span><input name="password" type="password" autoComplete="new-password" minLength={12} maxLength={256} required /></label>
-      <label className="field"><span>Confirm new password</span><input name="confirmation" type="password" autoComplete="new-password" minLength={12} maxLength={256} required /></label>
+      <label className="field"><span>New password (school administrators can view it for staff)</span><input name="password" type="password" autoComplete="new-password" maxLength={256} required /></label>
+      <label className="field"><span>Confirm new password</span><input name="confirmation" type="password" autoComplete="new-password" maxLength={256} required /></label>
       <p className="portal-login-form__note">Choose at least 12 characters. Your first-login password must be changed before entering the school workspace.</p>
       {error && <p className="form-error" role="alert">{error}</p>}
       <button className="button button--burgundy portal-login-form__submit" disabled={busy}>{busy ? "Updating password…" : "Update password"}<span aria-hidden="true">→</span></button>

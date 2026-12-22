@@ -1,3 +1,4 @@
+import { remember } from "@/lib/password-vault";
 import { and, eq, ne } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
@@ -85,7 +86,7 @@ export async function POST(request: NextRequest) {
   }
   if (action === "set_login" && !person.profileId && !existingProfileId) {
     const password = typeof body.password === "string" ? body.password : "";
-    if (!email || password.length < 12) return fail("The staff member needs an email and a temporary password of 12 or more characters.");
+    if (!email || !password) return fail("The staff member needs an email and a temporary password.");
     if (!url || !key) return fail("SUPABASE_SERVICE_ROLE_KEY must be set to create logins.", 503);
     const response = await fetch(`${url}/auth/v1/admin/users`, { method: "POST", headers, body: JSON.stringify({ email, password, email_confirm: true }) });
     createdAuthId = response.ok ? (await response.json()).id : "";
@@ -111,6 +112,7 @@ export async function POST(request: NextRequest) {
     if (createdAuthId) await fetch(`${url}/auth/v1/admin/users/${createdAuthId}`, { method: "DELETE", headers });
     return fail("Access was not saved. This campus may already have a head, or the email is already in use.", 409);
   }
+  if (createdAuthId) await remember(createdAuthId, body.password as string);
   await log(person.id);
   return NextResponse.json({ ok: true, message: existingProfileId ? "Saved. This person already has a parent login, so their password stays the same." : "Saved." });
 }

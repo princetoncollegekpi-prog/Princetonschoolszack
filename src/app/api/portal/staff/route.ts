@@ -1,9 +1,11 @@
+import { remember } from "@/lib/password-vault";
 import { isDuplicate } from "@/lib/db-errors";
 import { randomUUID } from "node:crypto";
-import { and, asc, eq, inArray, ne } from "drizzle-orm";
+import { and, asc, eq, inArray, ne, or } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { auditLogs, campusMemberships, classTeachers, profiles, staff, teacherAssignments } from "@/db/schema";
+import { createAuthUser, deleteAuthUser } from "@/lib/auth-admin";
 import { getPortalIdentity } from "@/lib/portal-auth";
 
 export const dynamic = "force-dynamic";
@@ -44,6 +46,8 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: `CSV row ${row.rowNumber} needs a staff number, full name, valid email/phone, and a valid employment date. No records were imported.` }, { status: 422 });
     }
   }
+  const record = !Array.isArray(body.staff) ? body.record as Record<string, unknown> : null;
+  if (record?.role) return registerWithLogin(identity, rows[0], record);
   const seen = new Set<string>();
   const uniqueRows = rows.filter((row) => { if (seen.has(row.staffNumber)) return false; seen.add(row.staffNumber); return true; });
   const existing = await db.select({ staffNumber: staff.staffNumber }).from(staff).where(and(eq(staff.campusId, identity.campus!.id), inArray(staff.staffNumber, uniqueRows.map((row) => row.staffNumber))));
@@ -64,6 +68,39 @@ export async function POST(request: NextRequest) {
     console.error("Staff directory import failed", error);
     return NextResponse.json({ error: "Staff batch could not be committed." }, { status: 503 });
   }
+}
+
+async function registerWithLogin(identity: NonNullable<Awaited<ReturnType<typeof authorize>>>, row: { staffNumber: string; fullName: string; contactEmail: string; contactPhone: string; department: string; designation: string; employmentDate: string }, input: Record<string, unknown>) {
+  const fail = (error: string, status = 422) => NextResponse.json({ error }, { status });
+  const role = (["teacher", "staff", "head_of_campus", "campus_admin"] as const).find((r) => r === input.role);
+  if (!role) return fail("Choose a valid role.");
+  if (identity.role !== "super_admin" && (role === "head_of_campus" || role === "campus_admin")) return fail("Only the Super Admin can create heads and admins.", 403);
+  const password = typeof input.password === "string" ? input.password : "";
+  if (!password || password !== input.confirmPassword) return fail("Enter matching temporary passwords.");
+  const campusId = identity.campus!.id;
+  const email = row.contactEmail;
+  const active = input.accountStatus !== "inactive";
+  const [sameStaff] = await db.select({ id: staff.id }).from(staff).where(and(eq(staff.campusId, campusId), or(eq(staff.staffNumber, row.staffNumber), eq(staff.contactEmail, email)))).limit(1);
+  if (sameStaff) return fail("A staff record with this staff number or email already exists.", 409);
+  const [sameProfile] = await db.select({ id: profiles.id }).from(profiles).where(eq(profiles.email, email)).limit(1);
+  if (sameProfile) return fail("This email already has an account. Register without a login, then link it under Logins and roles.", 409);
+  const authUserId = await createAuthUser(email, password);
+  if (!authUserId) return fail("The login could not be created, so nothing was saved. Check the email and the server's Supabase settings.", 503);
+  try {
+    await db.transaction(async (tx) => {
+      const [profile] = await tx.insert(profiles).values({ authUserId, email, fullName: row.fullName, forcePasswordChange: true }).returning({ id: profiles.id });
+      const [person] = await tx.insert(staff).values({ profileId: profile.id, campusId, staffNumber: row.staffNumber, fullName: row.fullName, contactEmail: email, contactPhone: row.contactPhone, department: row.department || null, designation: row.designation || null, employmentDate: row.employmentDate || null, active: true }).returning({ id: staff.id });
+      await tx.insert(campusMemberships).values({ profileId: profile.id, campusId, role, active });
+      await tx.insert(auditLogs).values({ actorProfileId: identity.profile.id, campusId, action: "staff_registered_with_login", entityType: "staff", entityId: person.id, metadata: { role, active } });
+    });
+  } catch (error) {
+    await deleteAuthUser(authUserId);
+    if (isDuplicate(error)) return fail("Duplicate staff number or email, or this campus already has a head. Nothing was saved.", 409);
+    console.error("Staff registration failed", error);
+    return fail("Registration failed. Nothing was saved.", 503);
+  }
+  await remember(authUserId, password);
+  return NextResponse.json({ ok: true, message: `${row.fullName} registered. ${active ? "They can sign in now and must change the temporary password." : "The login is inactive until you set their role under Logins and roles."}` }, { status: 201 });
 }
 
 export async function PATCH(request: NextRequest) {

@@ -1,3 +1,4 @@
+import { remember } from "@/lib/password-vault";
 import { and, asc, eq, inArray, ne } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
@@ -109,6 +110,7 @@ export async function POST(request: NextRequest) {
     // Otherwise an administrator could take over a colleague's account through the parent list.
     if (!profile || profile.systemRole === "super_admin" || otherRole || staffRecord) return fail("This person is also staff. They must use Forgot password themselves.", 403);
     if (!(await setAuthPassword(profile.authUserId, password))) return fail("The password could not be changed.", 503);
+    await remember(profile.authUserId, password);
     await db.update(profiles).set({ forcePasswordChange: true }).where(eq(profiles.id, profile.id));
     return done("Temporary password set. They must change it when they sign in.");
   }

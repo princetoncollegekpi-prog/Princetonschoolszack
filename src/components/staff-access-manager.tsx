@@ -29,7 +29,7 @@ export function StaffAccessManager({ campus }: { campus: string }) {
       <form className="assignment-form" onSubmit={(e) => { e.preventDefault(); void send({ action: "set_login", ...Object.fromEntries(new FormData(e.currentTarget)) }); }}>
         <label className="field"><span>Staff member</span><select name="staffId" required>{data.staff.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
         <label className="field"><span>Role</span><select name="role">{Object.entries(labels).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
-        <label className="field"><span>Temporary password (new logins)</span><input name="password" type="text" minLength={12} autoComplete="off" /></label>
+        <label className="field"><span>Temporary password (new logins)</span><input name="password" type="text" autoComplete="off" /></label>
         <button className="button button--burgundy" disabled={busy}>Save access</button>
       </form>
       <div className="student-table-wrap"><table className="student-table"><tbody>{data.staff.filter((p) => p.role).map((p) => <tr key={p.id}><td>{p.name}<small>{p.email}</small></td><td>{labels[p.role!] ?? p.role}</td><td><button type="button" disabled={busy} onClick={() => void send({ action: "remove_login", staffId: p.id })}>Remove access</button></td></tr>)}</tbody></table></div>
