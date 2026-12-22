@@ -4,7 +4,7 @@ import { WorkspaceShell, type WorkspaceNavItem } from "@/components/workspace-sh
 import { db } from "@/db";
 import { admissionEnquiries } from "@/db/schema";
 
-export type CampusSection = "overview" | "my-class" | "students" | "staff" | "classes" | "cbt" | "admissions";
+export type CampusSection = "overview" | "my-class" | "students" | "staff" | "classes" | "cbt" | "admissions" | "scores" | "reports" | "classroom" | "attendance" | "parents";
 
 type CampusLike = { id: string; name: string; division: string };
 
@@ -22,7 +22,12 @@ export function campusNav(slug: string, role: string, newAdmissions = 0): Worksp
   const items: (WorkspaceNavItem | false)[] = [
     { key: "overview", href: base, icon: "◈", label: "Overview" },
     (manager || role === "teacher") && { key: "my-class", href: `${base}/my-class`, icon: "♧", label: "My class & slips" },
+    (manager || role === "teacher") && { key: "attendance", href: `${base}/attendance`, icon: "✓", label: "Attendance" },
+    (manager || role === "teacher") && { key: "scores", href: `${base}/scores`, icon: "✎", label: "Score entry" },
+    (manager || role === "teacher") && { key: "reports", href: `${base}/reports`, icon: "▤", label: "Report cards" },
+    (manager || role === "teacher") && { key: "classroom", href: `${base}/classroom`, icon: "✐", label: "E-classroom" },
     manager && { key: "students", href: `${base}/students`, icon: "♙", label: "Students" },
+    manager && { key: "parents", href: `${base}/parents`, icon: "⚭", label: "Parents" },
     manager && { key: "staff", href: `${base}/staff`, icon: "☻", label: "Staff" },
     manager && { key: "classes", href: `${base}/classes`, icon: "▦", label: "Classes & subjects" },
     (manager || role === "teacher") && { key: "cbt", href: `${base}/cbt`, icon: "⌑", label: "Question bank & CBT" },

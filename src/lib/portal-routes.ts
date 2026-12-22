@@ -46,6 +46,10 @@ export function campusDashboardPath(slug: string) {
   return `/portal/${encodeURIComponent(slug)}/dashboard`;
 }
 
+export function parentHomePath(slug: string) {
+  return `${campusDashboardPath(slug)}/children`;
+}
+
 export function campusChangePasswordPath(slug: string) {
   return `${CHANGE_PASSWORD_PATH}?campus=${encodeURIComponent(slug)}`;
 }
@@ -55,7 +59,8 @@ export function postLoginRedirect(input: { role: string; campusSlug: string; for
   if (input.role === "super_admin") {
     return input.forcePasswordChange ? CENTRAL_CHANGE_PASSWORD_PATH : SUPER_ADMIN_DASHBOARD_PATH;
   }
-  return input.forcePasswordChange ? campusChangePasswordPath(input.campusSlug) : campusDashboardPath(input.campusSlug);
+  if (input.forcePasswordChange) return campusChangePasswordPath(input.campusSlug);
+  return input.role === "parent" ? parentHomePath(input.campusSlug) : campusDashboardPath(input.campusSlug);
 }
 
 export type ChangePasswordDecision = { action: "redirect"; to: string } | { action: "render"; redirectTo: string };

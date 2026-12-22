@@ -1,8 +1,9 @@
+import { isDuplicate } from "@/lib/db-errors";
 import { randomUUID } from "node:crypto";
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray, ne } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
-import { auditLogs, staff } from "@/db/schema";
+import { auditLogs, campusMemberships, classTeachers, profiles, staff, teacherAssignments } from "@/db/schema";
 import { getPortalIdentity } from "@/lib/portal-auth";
 
 export const dynamic = "force-dynamic";
@@ -59,8 +60,50 @@ export async function POST(request: NextRequest) {
     });
     return NextResponse.json({ ok: true, created: created.length, skipped, message: `${created.length} staff records created; ${skipped} duplicate staff numbers skipped. Auth accounts must be linked separately.` }, { status: 201 });
   } catch (error) {
-    if (typeof error === "object" && error !== null && "code" in error && error.code === "23505") return NextResponse.json({ error: "A duplicate staff number appeared during import. No batch records were changed." }, { status: 409 });
+    if (isDuplicate(error)) return NextResponse.json({ error: "A duplicate staff number appeared during import. No batch records were changed." }, { status: 409 });
     console.error("Staff directory import failed", error);
     return NextResponse.json({ error: "Staff batch could not be committed." }, { status: 503 });
+  }
+}
+
+export async function PATCH(request: NextRequest) {
+  const identity = await authorize(request);
+  if (!identity) return NextResponse.json({ error: "Authorised campus administrator access is required." }, { status: 403 });
+  const fail = (error: string, status = 422) => NextResponse.json({ error }, { status });
+  const body = await request.json().catch(() => ({})) as Record<string, unknown>;
+  const id = value(body.id, 50);
+  const staffNumber = value(body.staffNumber, 60).toUpperCase(), fullName = value(body.fullName, 180);
+  const contactEmail = value(body.contactEmail, 254).toLowerCase(), contactPhone = value(body.contactPhone, 40);
+  const department = value(body.department, 100), designation = value(body.designation, 100), employmentDate = value(body.employmentDate, 10);
+  const active = body.active !== "false" && body.active !== false;
+  if (!/^[0-9a-f-]{36}$/i.test(id) || !/^[A-Z0-9/-]{2,60}$/.test(staffNumber) || fullName.length < 2 || !/^\S+@\S+\.\S+$/.test(contactEmail) || contactPhone.length < 7 || !validDate(employmentDate)) {
+    return fail("Enter a staff number, full name, valid email and phone, and a valid date.");
+  }
+  const campusId = identity.campus!.id;
+  const [person] = await db.select({ id: staff.id, profileId: staff.profileId }).from(staff).where(and(eq(staff.id, id), eq(staff.campusId, campusId))).limit(1);
+  if (!person) return fail("Staff member not found.", 404);
+  const self = person.profileId === identity.profile.id;
+  if (self && !active) return fail("You cannot mark yourself as having left.", 403);
+  if (!self && identity.role !== "super_admin" && person.profileId) {
+    const roles = await db.select({ role: campusMemberships.role }).from(campusMemberships).where(and(eq(campusMemberships.profileId, person.profileId), eq(campusMemberships.campusId, campusId), eq(campusMemberships.active, true)));
+    if (roles.some((r) => r.role === "head_of_campus" || r.role === "campus_admin")) return fail("Only the Super Admin can change heads and admins.", 403);
+  }
+  try {
+    await db.transaction(async (tx) => {
+      await tx.update(staff).set({ staffNumber, fullName, contactEmail, contactPhone, department: department || null, designation: designation || null, employmentDate: employmentDate || null, active }).where(eq(staff.id, id));
+      if (person.profileId) await tx.update(profiles).set({ fullName }).where(eq(profiles.id, person.profileId));
+      if (!active) {
+        // Leaving removes staff access and duties. Records they entered stay.
+        if (person.profileId) await tx.update(campusMemberships).set({ active: false }).where(and(eq(campusMemberships.profileId, person.profileId), eq(campusMemberships.campusId, campusId), ne(campusMemberships.role, "parent")));
+        await tx.delete(classTeachers).where(eq(classTeachers.staffId, id));
+        await tx.delete(teacherAssignments).where(eq(teacherAssignments.staffId, id));
+      }
+      await tx.insert(auditLogs).values({ actorProfileId: identity.profile.id, campusId, action: "staff_updated", entityType: "staff", entityId: id, metadata: { staffNumber, active } });
+    });
+    return NextResponse.json({ ok: true });
+  } catch (error) {
+    if (isDuplicate(error)) return fail("Another staff member already has that staff number.", 409);
+    console.error("Staff update failed", error);
+    return fail("The staff record could not be saved.", 503);
   }
 }

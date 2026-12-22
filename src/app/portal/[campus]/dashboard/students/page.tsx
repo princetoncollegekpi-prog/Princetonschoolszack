@@ -1,6 +1,9 @@
+import { getSiteContent } from "@/lib/site-content";
 import { and, asc, eq } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { StudentManager } from "@/components/student-manager";
+import { ClassPromotion } from "@/components/class-promotion";
+import { StudentEditor } from "@/components/student-editor";
 import { db } from "@/db";
 import { classArms, guardians, schoolClasses, studentGuardians, students } from "@/db/schema";
 import { getPortalIdentity } from "@/lib/portal-auth";
@@ -46,14 +49,16 @@ export default async function CampusStudentsPage({ params }: { params: Promise<{
       .leftJoin(studentGuardians, and(eq(studentGuardians.studentId, students.id), eq(studentGuardians.primaryContact, true)))
       .leftJoin(guardians, eq(studentGuardians.guardianId, guardians.id))
       .where(eq(students.campusId, identity.campus.id))
-      .orderBy(asc(students.lastName), asc(students.firstName)).limit(500),
+      .orderBy(asc(students.lastName), asc(students.firstName)),
   ]);
 
   return (
     <CampusShell slug={slug} campus={identity.campus} role={identity.role} active="students" pageLabel="Students" pageSubtitle="Student and guardian records">
         <div className="workspace-content">
           <div className="workspace-page-heading"><div><p className="eyebrow eyebrow--burgundy"><span className="eyebrow__line" />Student management</p><h1>Campus student register.</h1><p>Register a student, keep guardian details linked and print a simple student ID card.</p></div><div className="workspace-page-heading__count"><strong>{studentRows.length}</strong><span>registered students</span></div></div>
-          <StudentManager initialStudents={studentRows} classes={classes} campus={slug} />
+          <StudentManager initialStudents={studentRows} classes={classes} campus={slug} logoUrl={(await getSiteContent()).logoUrl} />
+          <StudentEditor pupils={studentRows} arms={classes} campus={slug} />
+          <ClassPromotion campus={slug} />
         </div>
       </CampusShell>
   );

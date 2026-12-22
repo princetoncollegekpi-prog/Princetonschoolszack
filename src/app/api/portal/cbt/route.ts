@@ -1,3 +1,4 @@
+import { isDuplicate } from "@/lib/db-errors";
 import { randomBytes } from "node:crypto";
 import { and, asc, count, eq, isNull, or } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
@@ -200,7 +201,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ error: "Choose a supported CBT action." }, { status: 400 });
   } catch (error) {
-    if (typeof error === "object" && error !== null && "code" in error && error.code === "23505") return NextResponse.json({ error: "That exam code or question already exists." }, { status: 409 });
+    if (isDuplicate(error)) return NextResponse.json({ error: "That exam code or question already exists." }, { status: 409 });
     if (error instanceof Error && error.message.includes("schedule dates")) return NextResponse.json({ error: error.message }, { status: 422 });
     console.error("CBT authoring action failed", error);
     return NextResponse.json({ error: "The CBT change could not be saved." }, { status: 503 });

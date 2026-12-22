@@ -1,7 +1,8 @@
+import { isDuplicate } from "@/lib/db-errors";
 import { NextRequest, NextResponse } from "next/server";
 import { and, asc, eq, isNull, or } from "drizzle-orm";
 import { db } from "@/db";
-import { auditLogs, classArms, classSubjects, schoolClasses, subjects } from "@/db/schema";
+import { auditLogs, classArms, classSubjects, schoolClasses, students, subjects } from "@/db/schema";
 import { getPortalIdentity } from "@/lib/portal-auth";
 
 export const dynamic = "force-dynamic";
@@ -39,7 +40,7 @@ export async function POST(request: NextRequest) {
   if (identity.profile.forcePasswordChange) return NextResponse.json({ error: "Change your initial password first." }, { status: 403 });
   if (!canManage(identity.role) || !identity.campus) return NextResponse.json({ error: "Your role cannot change academic structure." }, { status: 403 });
 
-  let body: { action?: unknown; name?: unknown; arms?: unknown; code?: unknown; classArmId?: unknown; subjectId?: unknown; active?: unknown };
+  let body: { action?: unknown; name?: unknown; arms?: unknown; code?: unknown; classArmId?: unknown; subjectId?: unknown; active?: unknown; classId?: unknown };
   try { body = await request.json(); } catch { return NextResponse.json({ error: "Submit a valid academic update." }, { status: 400 }); }
   const action = textValue(body.action, 30);
 
@@ -49,11 +50,20 @@ export async function POST(request: NextRequest) {
       const arms = Array.isArray(body.arms) ? [...new Set(body.arms.map((arm) => textValue(arm, 50).trim()).filter(Boolean))] : [];
       if (name.length < 2 || arms.length < 1 || arms.length > 12) return NextResponse.json({ error: "Enter a class name and between 1 and 12 class arms." }, { status: 422 });
       const created = await db.transaction(async (tx) => {
-        const [schoolClass] = await tx.insert(schoolClasses).values({ campusId: identity.campus!.id, name }).returning({ id: schoolClasses.id, name: schoolClasses.name });
-        const newArms = await tx.insert(classArms).values(arms.map((arm) => ({ classId: schoolClass.id, name: arm }))).returning({ id: classArms.id, name: classArms.name });
-        await tx.insert(auditLogs).values({ actorProfileId: identity.profile.id, campusId: identity.campus!.id, action: "class_created", entityType: "school_class", entityId: schoolClass.id, metadata: { name, arms } });
+        const campusId = identity.campus!.id;
+        const [known] = await tx.select({ id: schoolClasses.id }).from(schoolClasses).where(and(eq(schoolClasses.campusId, campusId), eq(schoolClasses.name, name))).limit(1);
+        const [schoolClass] = known
+          ? await tx.update(schoolClasses).set({ active: true }).where(eq(schoolClasses.id, known.id)).returning({ id: schoolClasses.id, name: schoolClasses.name })
+          : await tx.insert(schoolClasses).values({ campusId, name }).returning({ id: schoolClasses.id, name: schoolClasses.name });
+        const oldArms = await tx.select({ name: classArms.name, active: classArms.active }).from(classArms).where(eq(classArms.classId, schoolClass.id));
+        if (arms.every((arm) => oldArms.some((o) => o.name === arm && o.active))) return null;
+        // Adding to an existing class adds new arms and brings back removed ones.
+        const newArms = await tx.insert(classArms).values(arms.map((arm) => ({ classId: schoolClass.id, name: arm })))
+          .onConflictDoUpdate({ target: [classArms.classId, classArms.name], set: { active: true } }).returning({ id: classArms.id, name: classArms.name });
+        await tx.insert(auditLogs).values({ actorProfileId: identity.profile.id, campusId, action: "class_created", entityType: "school_class", entityId: schoolClass.id, metadata: { name, arms } });
         return { schoolClass, arms: newArms };
       });
+      if (!created) return NextResponse.json({ error: "That class and arm already exist." }, { status: 409 });
       return NextResponse.json({ ok: true, created }, { status: 201 });
     }
 
@@ -61,7 +71,11 @@ export async function POST(request: NextRequest) {
       const code = textValue(body.code, 30).toUpperCase();
       const name = textValue(body.name, 120);
       if (!/^[A-Z0-9_-]{1,30}$/.test(code) || name.length < 2) return NextResponse.json({ error: "Enter a valid subject code and name." }, { status: 422 });
-      const [subject] = await db.insert(subjects).values({ campusId: identity.campus.id, code, name }).returning({ id: subjects.id, code: subjects.code, name: subjects.name });
+      // A removed subject with the same code is brought back; an active one is still a duplicate.
+      const [subject] = await db.insert(subjects).values({ campusId: identity.campus.id, code, name })
+        .onConflictDoUpdate({ target: [subjects.campusId, subjects.code], set: { name, active: true }, setWhere: eq(subjects.active, false) })
+        .returning({ id: subjects.id, code: subjects.code, name: subjects.name });
+      if (!subject) return NextResponse.json({ error: "That subject code already exists in this campus." }, { status: 409 });
       await db.insert(auditLogs).values({ actorProfileId: identity.profile.id, campusId: identity.campus.id, action: "subject_created", entityType: "subject", entityId: subject.id, metadata: { code, name } });
       return NextResponse.json({ ok: true, subject }, { status: 201 });
     }
@@ -87,9 +101,57 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ ok: true, classArmId, subjectId, active });
     }
 
+    if (["update_subject", "remove_subject", "update_arm", "remove_arm"].includes(action)) {
+      const campusId = identity.campus.id;
+      const isSubject = action.endsWith("subject");
+      const id = textValue(isSubject ? body.subjectId : body.classArmId, 50);
+      if (!/^[0-9a-f-]{36}$/i.test(id)) return NextResponse.json({ error: "Choose a valid record." }, { status: 422 });
+      const name = textValue(body.name, isSubject ? 120 : 50);
+      const audit = { actorProfileId: identity.profile.id, campusId, action, entityType: isSubject ? "subject" : "class_arm", entityId: id, metadata: { name } };
+
+      if (isSubject) {
+        const owned = and(eq(subjects.id, id), eq(subjects.campusId, campusId), eq(subjects.active, true));
+        const [found] = await db.select({ id: subjects.id }).from(subjects).where(owned).limit(1);
+        if (!found) return NextResponse.json({ error: "Only this campus's own subjects can be changed." }, { status: 404 });
+        const code = textValue(body.code, 30).toUpperCase();
+        if (action === "update_subject" && (!/^[A-Z0-9_-]{1,30}$/.test(code) || name.length < 2)) return NextResponse.json({ error: "Enter a valid subject code and name." }, { status: 422 });
+        await db.transaction(async (tx) => {
+          if (action === "update_subject") await tx.update(subjects).set({ code, name }).where(owned);
+          else {
+            await tx.update(subjects).set({ active: false }).where(owned);
+            await tx.update(classSubjects).set({ active: false }).where(eq(classSubjects.subjectId, id));
+          }
+          await tx.insert(auditLogs).values(audit);
+        });
+        return NextResponse.json({ ok: true });
+      }
+
+      const [arm] = await db.select({ classId: schoolClasses.id }).from(classArms).innerJoin(schoolClasses, eq(classArms.classId, schoolClasses.id))
+        .where(and(eq(classArms.id, id), eq(schoolClasses.campusId, campusId), eq(classArms.active, true))).limit(1);
+      if (!arm) return NextResponse.json({ error: "That class is outside this campus." }, { status: 404 });
+      const className = textValue(body.code, 80);
+      if (action === "update_arm" && (!name || className.length < 2)) return NextResponse.json({ error: "Enter the class and arm names." }, { status: 422 });
+      if (action === "remove_arm") {
+        const [pupil] = await db.select({ id: students.id }).from(students).where(and(eq(students.classArmId, id), eq(students.status, "active"))).limit(1);
+        if (pupil) return NextResponse.json({ error: "Move the pupils out of this class before removing it." }, { status: 409 });
+      }
+      await db.transaction(async (tx) => {
+        if (action === "update_arm") {
+          await tx.update(classArms).set({ name }).where(eq(classArms.id, id));
+          await tx.update(schoolClasses).set({ name: className }).where(eq(schoolClasses.id, arm.classId));
+        } else {
+          await tx.update(classArms).set({ active: false }).where(eq(classArms.id, id));
+          const [left] = await tx.select({ id: classArms.id }).from(classArms).where(and(eq(classArms.classId, arm.classId), eq(classArms.active, true))).limit(1);
+          if (!left) await tx.update(schoolClasses).set({ active: false }).where(eq(schoolClasses.id, arm.classId));
+        }
+        await tx.insert(auditLogs).values(audit);
+      });
+      return NextResponse.json({ ok: true });
+    }
+
     return NextResponse.json({ error: "Choose a supported academic action." }, { status: 400 });
   } catch (error) {
-    if (typeof error === "object" && error !== null && "code" in error && error.code === "23505") return NextResponse.json({ error: "That class, arm or subject code already exists in this campus." }, { status: 409 });
+    if (isDuplicate(error)) return NextResponse.json({ error: "That class, arm or subject code already exists in this campus." }, { status: 409 });
     console.error("Academic structure update failed", error);
     return NextResponse.json({ error: "The academic update could not be saved." }, { status: 503 });
   }

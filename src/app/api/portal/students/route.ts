@@ -1,3 +1,4 @@
+import { isDuplicate } from "@/lib/db-errors";
 import { NextRequest, NextResponse } from "next/server";
 import { and, asc, eq } from "drizzle-orm";
 import { db } from "@/db";
@@ -44,8 +45,7 @@ export async function GET(request: NextRequest) {
     .leftJoin(studentGuardians, and(eq(studentGuardians.studentId, students.id), eq(studentGuardians.primaryContact, true)))
     .leftJoin(guardians, eq(studentGuardians.guardianId, guardians.id))
     .where(eq(students.campusId, identity.campus.id))
-    .orderBy(asc(students.lastName), asc(students.firstName))
-    .limit(500);
+    .orderBy(asc(students.lastName), asc(students.firstName));
   return NextResponse.json({ students: rows });
 }
 
@@ -118,8 +118,45 @@ export async function POST(request: NextRequest) {
     });
     return NextResponse.json({ ok: true, student: created }, { status: 201 });
   } catch (error) {
-    if (typeof error === "object" && error !== null && "code" in error && error.code === "23505") return NextResponse.json({ error: "That admission number is already registered in this campus." }, { status: 409 });
+    if (isDuplicate(error)) return NextResponse.json({ error: "That admission number is already registered in this campus." }, { status: 409 });
     console.error("Student registration failed", error);
+    return NextResponse.json({ error: "The student record could not be saved." }, { status: 503 });
+  }
+}
+
+export async function PATCH(request: NextRequest) {
+  const campusSlug = request.nextUrl.searchParams.get("campus") ?? "";
+  const identity = await getPortalIdentity({ campusSlug });
+  if (!identity) return NextResponse.json({ error: "Please sign in with an authorised campus account." }, { status: 401 });
+  if (identity.profile.forcePasswordChange) return NextResponse.json({ error: "Change your initial password first." }, { status: 403 });
+  if (!canManage(identity.role) || !identity.campus) return NextResponse.json({ error: "Your role cannot edit student records." }, { status: 403 });
+
+  let body: Record<string, unknown>;
+  try { body = await request.json(); } catch { return NextResponse.json({ error: "Submit a valid student record." }, { status: 400 }); }
+  const id = value(body.id, 50);
+  const firstName = value(body.firstName, 80);
+  const middleName = value(body.middleName, 80);
+  const lastName = value(body.lastName, 80);
+  const classArmId = value(body.classArmId, 50);
+  const status = (["active", "graduated", "withdrawn", "transferred"] as const).find((item) => item === body.status);
+  const uuid = /^[0-9a-f-]{36}$/i;
+  if (!uuid.test(id) || !firstName || !lastName || !status || (classArmId && !uuid.test(classArmId))) return NextResponse.json({ error: "Enter the pupil's names, class and status." }, { status: 422 });
+
+  try {
+    const [current] = await db.select({ classArmId: students.classArmId }).from(students).where(and(eq(students.id, id), eq(students.campusId, identity.campus.id))).limit(1);
+    if (!current) return NextResponse.json({ error: "That pupil is outside this campus." }, { status: 404 });
+    if (classArmId && classArmId !== current.classArmId) {
+      const [arm] = await db.select({ id: classArms.id }).from(classArms).innerJoin(schoolClasses, eq(classArms.classId, schoolClasses.id))
+        .where(and(eq(classArms.id, classArmId), eq(schoolClasses.campusId, identity.campus.id), eq(classArms.active, true), eq(schoolClasses.active, true))).limit(1);
+      if (!arm) return NextResponse.json({ error: "Choose a class in this campus." }, { status: 422 });
+    }
+    await db.transaction(async (tx) => {
+      await tx.update(students).set({ firstName, middleName: middleName || null, lastName, classArmId: classArmId || null, status }).where(eq(students.id, id));
+      await tx.insert(auditLogs).values({ actorProfileId: identity.profile.id, campusId: identity.campus!.id, action: "student_updated", entityType: "student", entityId: id, metadata: { previousClassArmId: current.classArmId, classArmId, status } });
+    });
+    return NextResponse.json({ ok: true });
+  } catch (error) {
+    console.error("Student update failed", error);
     return NextResponse.json({ error: "The student record could not be saved." }, { status: 503 });
   }
 }

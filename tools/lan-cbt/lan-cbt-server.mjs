@@ -1,4 +1,4 @@
-import { createCipheriv, createDecipheriv, createHmac, randomBytes, randomInt, randomUUID, scryptSync, timingSafeEqual } from "node:crypto";
+import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, randomInt, randomUUID, scryptSync, timingSafeEqual } from "node:crypto";
 import { createServer } from "node:http";
 import { networkInterfaces } from "node:os";
 import { dirname, resolve } from "node:path";
@@ -144,6 +144,15 @@ function stateForAdmin() {
     attempts: Object.values(store.attempts).map((attempt) => ({ attemptUid: attempt.attemptUid, studentId: attempt.studentId, examId: attempt.examId, status: attempt.status, startedAt: attempt.startedAt, submittedAt: attempt.submittedAt, score: attempt.score, maxScore: attempt.maxScore, theoryPending: attempt.theoryPending })),
   };
 }
+function openBundle(file) {
+  if (file?.format !== "princeton-lan-cbt-encrypted-bundle" || file.version !== 1) throw new Error("This is not an encrypted school package. Download a new one from the online platform.");
+  try {
+    const key = createHash("sha256").update(`lan-bundle:${SYNC_SECRET}`).digest();
+    const decipher = createDecipheriv("aes-256-gcm", key, Buffer.from(file.iv, "base64"));
+    decipher.setAuthTag(Buffer.from(file.tag, "base64"));
+    return JSON.parse(Buffer.concat([decipher.update(Buffer.from(file.data, "base64")), decipher.final()]).toString("utf8"));
+  } catch { throw new Error("The package could not be unlocked. Check that LAN_SYNC_SECRET matches the online platform."); }
+}
 function validateBundle(wrapper) {
   if (!wrapper || typeof wrapper !== "object" || !wrapper.payload || !validSignature(wrapper.payload, wrapper.signature)) throw new Error("Bundle signature is invalid. Re-export it from the online school platform.");
   const payload = wrapper.payload;
@@ -180,7 +189,7 @@ async function handle(request, response) {
   if (request.method === "POST" && path === "/api/admin/import") {
     if (!requireAdmin(request, response)) return;
     try {
-      const payload = validateBundle(await bodyJson(request));
+      const payload = validateBundle(openBundle(await bodyJson(request)));
       if (store.importedBundles.includes(payload.bundleId)) return sendJson(response, 409, { error: "This bundle was already imported." });
       for (const incoming of payload.exams) {
         const existing = store.exams[incoming.id];

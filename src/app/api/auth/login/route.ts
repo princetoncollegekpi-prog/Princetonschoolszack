@@ -4,6 +4,7 @@ import { db } from "@/db";
 import { campusMemberships, campuses, profiles, students } from "@/db/schema";
 import { ACCESS_COOKIE, isRole, REFRESH_COOKIE, supabaseAuthConfig } from "@/lib/portal-auth";
 import { isReservedCampusSlug, postLoginRedirect } from "@/lib/portal-routes";
+import { clearAttempts, tooManyAttempts } from "@/lib/login-limit";
 import { createStudentSession, verifyStudentPassword } from "@/lib/student-auth";
 
 export const dynamic = "force-dynamic";
@@ -31,6 +32,9 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Choose a valid campus." }, { status: 400 });
   }
 
+  const limitKey = `${role}:${email}`;
+  if (await tooManyAttempts(limitKey)) return NextResponse.json({ error: "Too many sign-in attempts. Wait 15 minutes and try again." }, { status: 429 });
+
   if (role === "student") {
     const [student] = await db.select().from(students).where(eq(students.username, email)).limit(1);
     const [campus] = student ? await db.select().from(campuses).where(eq(campuses.id, student.campusId)).limit(1) : [];
@@ -38,6 +42,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Student username or password could not be verified. Use the same login slip details used for the LAN CBT." }, { status: 401 });
     }
     await createStudentSession(student.id);
+    await clearAttempts(limitKey);
     return NextResponse.json({ ok: true, redirectTo: "/portal/student", campusName: campus.name });
   }
 
@@ -87,6 +92,7 @@ export async function POST(request: NextRequest) {
       campusName = campus.name;
     }
 
+    await clearAttempts(limitKey);
     const secure = process.env.NODE_ENV === "production";
     const responseBody = NextResponse.json({
       ok: true,

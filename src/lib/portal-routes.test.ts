@@ -91,3 +91,10 @@ describe("decideChangePasswordRoute", () => {
         expect(postLoginRedirect({ role, campusSlug: role === "super_admin" ? "central" : "college", forcePasswordChange }).startsWith("/portal/central")).toBe(false);
   });
 });
+
+describe("parent sign-in", () => {
+  it("lands on their children, after the first password change if needed", () => {
+    expect(postLoginRedirect({ role: "parent", campusSlug: "college", forcePasswordChange: false })).toBe("/portal/college/dashboard/children");
+    expect(postLoginRedirect({ role: "parent", campusSlug: "college", forcePasswordChange: true })).toBe("/portal/change-password?campus=college");
+  });
+});

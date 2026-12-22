@@ -1,4 +1,4 @@
-import { createHmac, randomUUID } from "node:crypto";
+import { createCipheriv, createHash, randomBytes, createHmac, randomUUID } from "node:crypto";
 import { and, asc, eq } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
@@ -88,7 +88,12 @@ export async function GET(request: NextRequest) {
       exams,
     };
     const signature = createHmac("sha256", secret).update(JSON.stringify(payload)).digest("hex");
-    const body = JSON.stringify({ payload, signature }, null, 2);
+    // Encrypted so a copied file does not reveal answer keys or pupil login data.
+    const key = createHash("sha256").update(`lan-bundle:${secret}`).digest();
+    const iv = randomBytes(12);
+    const cipher = createCipheriv("aes-256-gcm", key, iv);
+    const data = Buffer.concat([cipher.update(JSON.stringify({ payload, signature }), "utf8"), cipher.final()]);
+    const body = JSON.stringify({ format: "princeton-lan-cbt-encrypted-bundle", version: 1, iv: iv.toString("base64"), tag: cipher.getAuthTag().toString("base64"), data: data.toString("base64") });
     const slugForFile = identity.campus.slug.replace(/[^a-z0-9-]/g, "-");
     return new NextResponse(body, { headers: { "Content-Type": "application/json; charset=utf-8", "Content-Disposition": `attachment; filename="princeton-lan-${slugForFile}-${new Date().toISOString().slice(0, 10)}.json"`, "Cache-Control": "private, no-store" } });
   } catch (error) {

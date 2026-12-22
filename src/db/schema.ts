@@ -8,6 +8,7 @@ import {
   numeric,
   pgEnum,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   uniqueIndex,
@@ -329,11 +330,16 @@ export const reportCards = pgTable(
     termId: uuid("term_id").notNull().references(() => academicTerms.id),
     snapshot: jsonb("snapshot").$type<Record<string, unknown>>().notNull().default({}),
     approvalStatus: approvalStatusEnum("approval_status").notNull().default("draft"),
+    reportTypeId: uuid("report_type_id").notNull().references(() => reportTypes.id),
+    classArmId: uuid("class_arm_id").notNull().references(() => classArms.id),
+    ratings: jsonb("ratings").$type<Record<string, number>>().notNull().default({}),
+    teacherComment: text("teacher_comment").notNull().default(""),
+    headComment: text("head_comment"),
     publishedAt: timestamp("published_at", { withTimezone: true }),
     generatedBy: uuid("generated_by").notNull().references(() => profiles.id),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (table) => [uniqueIndex("report_cards_student_term_unique").on(table.studentId, table.termId), index("report_cards_campus_term_idx").on(table.campusId, table.termId)],
+  (table) => [uniqueIndex("report_cards_student_type_unique").on(table.studentId, table.reportTypeId), index("report_cards_campus_term_idx").on(table.campusId, table.termId)],
 );
 
 export const feeInvoices = pgTable(
@@ -668,3 +674,79 @@ export const scheduledJobRuns = pgTable(
   },
   (table) => [uniqueIndex("scheduled_job_runs_key_unique").on(table.jobName, table.runKey), index("scheduled_job_runs_status_idx").on(table.status, table.startedAt)],
 );
+
+export const classTeachers = pgTable("class_teachers", {
+  classArmId: uuid("class_arm_id").primaryKey().references(() => classArms.id),
+  staffId: uuid("staff_id").notNull().references(() => staff.id),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+// Filled by a database trigger on class_teachers; the application only reads it.
+export const classTeacherHistory = pgTable("class_teacher_history", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  classArmId: uuid("class_arm_id").notNull().references(() => classArms.id),
+  staffId: uuid("staff_id").notNull().references(() => staff.id),
+  fromAt: timestamp("from_at", { withTimezone: true }).notNull().defaultNow(),
+  toAt: timestamp("to_at", { withTimezone: true }),
+});
+
+export const loginAttempts = pgTable("login_attempts", {
+  key: text("key").primaryKey(),
+  count: integer("count").notNull().default(1),
+  windowStart: timestamp("window_start", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const assessments = pgTable("assessments", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  campusId: uuid("campus_id").notNull().references(() => campuses.id),
+  termId: uuid("term_id").notNull().references(() => academicTerms.id),
+  name: text("name").notNull(),
+  maxScore: numeric("max_score", { precision: 6, scale: 2 }).notNull(),
+  classArmIds: jsonb("class_arm_ids").$type<string[]>().notNull(),
+  subjectIds: jsonb("subject_ids").$type<string[]>().notNull(),
+  active: boolean("active").notNull().default(true),
+}, (t) => [uniqueIndex("assessments_campus_id_term_id_name_key").on(t.campusId, t.termId, t.name)]);
+
+export const componentScores = pgTable("component_scores", {
+  assessmentId: uuid("assessment_id").notNull().references(() => assessments.id),
+  studentId: uuid("student_id").notNull().references(() => students.id),
+  subjectId: uuid("subject_id").notNull().references(() => subjects.id),
+  classArmId: uuid("class_arm_id").notNull().references(() => classArms.id),
+  score: numeric("score", { precision: 6, scale: 2 }).notNull(),
+  enteredBy: uuid("entered_by").notNull().references(() => profiles.id),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.assessmentId, t.studentId, t.subjectId] })]);
+
+export const reportTypes = pgTable("report_types", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  campusId: uuid("campus_id").notNull().references(() => campuses.id),
+  termId: uuid("term_id").notNull().references(() => academicTerms.id),
+  name: text("name").notNull(),
+  heading: text("heading").notNull().default(""),
+  columns: jsonb("columns").$type<{ label: string; max: number; assessmentIds: string[] }[]>().notNull(),
+  resumesOn: date("resumes_on"),
+}, (t) => [uniqueIndex("report_types_campus_id_term_id_name_key").on(t.campusId, t.termId, t.name)]);
+
+export const reportSettings = pgTable("report_settings", {
+  campusId: uuid("campus_id").primaryKey().references(() => campuses.id),
+  motto: text("motto").notNull(),
+  headHigh: text("head_high").notNull(),
+  headMid: text("head_mid").notNull(),
+  headLow: text("head_low").notNull(),
+});
+
+export const classroomPosts = pgTable("classroom_posts", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  campusId: uuid("campus_id").notNull().references(() => campuses.id),
+  classArmId: uuid("class_arm_id").notNull().references(() => classArms.id),
+  subjectId: uuid("subject_id").notNull().references(() => subjects.id),
+  kind: text("kind").$type<"note" | "assignment">().notNull(),
+  body: text("body").notNull(),
+  linkUrl: text("link_url").notNull().default(""),
+  filePath: text("file_path"),
+  fileName: text("file_name"),
+  dueOn: date("due_on"),
+  authorId: uuid("author_id").notNull().references(() => profiles.id),
+  authorName: text("author_name").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
