@@ -4,6 +4,8 @@ import { and, asc, eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
 import { auditLogs, classArms, guardians, schoolClasses, studentGuardians, students } from "@/db/schema";
 import { getPortalIdentity } from "@/lib/portal-auth";
+import { remember } from "@/lib/password-vault";
+import { generateStudentPassword, hashStudentPassword } from "@/lib/student-auth";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -96,10 +98,16 @@ export async function POST(request: NextRequest) {
       if (!assignedArm) return NextResponse.json({ error: "The selected class arm does not belong to this campus." }, { status: 422 });
     }
 
+    const password = generateStudentPassword(admissionDate);
+    const { salt, hash } = hashStudentPassword(password);
+
     const created = await db.transaction(async (tx) => {
       const [student] = await tx.insert(students).values({
         campusId: identity.campus!.id,
         admissionNumber,
+        passwordSalt: salt,
+        passwordHash: hash,
+        credentialsUpdatedAt: new Date(),
         firstName,
         middleName: middleName || null,
         lastName,
@@ -116,7 +124,8 @@ export async function POST(request: NextRequest) {
       await tx.insert(auditLogs).values({ actorProfileId: identity.profile.id, campusId: identity.campus!.id, action: "student_registered", entityType: "student", entityId: student.id, metadata: { admissionNumber, classArmId: classArmId || null } });
       return { ...student, guardianName, guardianPhone, guardianEmail, guardianRelationship: relationship };
     });
-    return NextResponse.json({ ok: true, student: created }, { status: 201 });
+    await remember(created.id, password);
+    return NextResponse.json({ ok: true, student: created, password }, { status: 201 });
   } catch (error) {
     if (isDuplicate(error)) return NextResponse.json({ error: "That admission number is already registered in this campus." }, { status: 409 });
     console.error("Student registration failed", error);

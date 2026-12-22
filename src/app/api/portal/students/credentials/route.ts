@@ -1,11 +1,10 @@
 import { remember, reveal } from "@/lib/password-vault";
-import { randomInt } from "node:crypto";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { auditLogs, classArms, schoolClasses, staff, students, classTeachers } from "@/db/schema";
 import { getPortalIdentity } from "@/lib/portal-auth";
-import { hashStudentPassword } from "@/lib/student-auth";
+import { generateStudentPassword, hashStudentPassword } from "@/lib/student-auth";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -20,20 +19,6 @@ async function authorize(request: NextRequest) {
   if (!teacher) return null;
   const own = await db.select({ classArmId: classTeachers.classArmId }).from(classTeachers).where(eq(classTeachers.staffId, teacher.id));
   return { identity, classArmIds: own.map((row) => row.classArmId) };
-}
-
-async function uniqueUsername(firstName: string) {
-  const base = firstName.toLowerCase().replace(/[^a-z]/g, "").slice(0, 4) || "stu";
-  for (let attempt = 0; attempt < 20; attempt += 1) {
-    const username = `${base}${randomInt(100, 1000)}`;
-    const [existing] = await db.select({ id: students.id }).from(students).where(eq(students.username, username)).limit(1);
-    if (!existing) return username;
-  }
-  return `${base}${Date.now().toString().slice(-6)}`;
-}
-
-function numericPassword() {
-  return String(randomInt(1_000_000, 10_000_000));
 }
 
 export async function POST(request: NextRequest) {
@@ -58,21 +43,19 @@ export async function POST(request: NextRequest) {
   const rows = await db.select().from(students).where(and(...conditions));
   if (!rows.length) return NextResponse.json({ error: "No students match this class or selection." }, { status: 404 });
 
-  const credentials: { studentId: string; fullName: string; admissionNumber: string; username: string; password: string | null; generated: boolean }[] = [];
+  const credentials: { studentId: string; fullName: string; admissionNumber: string; password: string | null; generated: boolean }[] = [];
   const fresh: [string, string][] = [];
   await db.transaction(async (tx) => {
     for (const student of rows) {
-      let username = student.username;
-      if (!username) { username = await uniqueUsername(student.firstName); await tx.update(students).set({ username }).where(eq(students.id, student.id)); }
       const hasPassword = Boolean(student.passwordHash && student.passwordSalt);
       if (hasPassword && !reset) {
-        credentials.push({ studentId: student.id, fullName: `${student.firstName} ${student.lastName}`, admissionNumber: student.admissionNumber, username, password: reveal((await tx.execute(sql`select secret from password_vault where subject_id = ${student.id}::uuid`)).rows[0]?.secret as string | undefined), generated: false });
+        credentials.push({ studentId: student.id, fullName: `${student.firstName} ${student.lastName}`, admissionNumber: student.admissionNumber, password: reveal((await tx.execute(sql`select secret from password_vault where subject_id = ${student.id}::uuid`)).rows[0]?.secret as string | undefined), generated: false });
         continue;
       }
-      const password = fixedPassword ?? numericPassword();
+      const password = fixedPassword ?? generateStudentPassword(student.admissionDate);
       const { salt, hash } = hashStudentPassword(password);
       await tx.update(students).set({ passwordSalt: salt, passwordHash: hash, portalEnabled: true, credentialsUpdatedAt: new Date() }).where(eq(students.id, student.id));
-      credentials.push({ studentId: student.id, fullName: `${student.firstName} ${[student.middleName, student.lastName].filter(Boolean).join(" ")}`, admissionNumber: student.admissionNumber, username, password, generated: true });
+      credentials.push({ studentId: student.id, fullName: `${student.firstName} ${[student.middleName, student.lastName].filter(Boolean).join(" ")}`, admissionNumber: student.admissionNumber, password, generated: true });
       fresh.push([student.id, password]);
     }
     await tx.insert(auditLogs).values({ actorProfileId: auth.identity.profile.id, campusId: auth.identity.campus!.id, action: reset ? "student_credentials_reset" : "student_credentials_prepared", entityType: "student_credential_batch", metadata: { count: credentials.length, classArmId, reset, fixedPassword: Boolean(fixedPassword) } });

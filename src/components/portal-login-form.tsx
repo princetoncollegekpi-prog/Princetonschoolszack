@@ -44,7 +44,7 @@ export function PortalLoginForm({ campus, initialRole }: { campus: string; initi
   return (
     <form className="portal-login-form" onSubmit={submit}>
       <label className="field"><span>I’m signing in as</span><select value={role} onChange={(event) => setRole(event.target.value)}>{roles.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-      <label className="field"><span>{role === "student" ? "Student username" : "Email address"}</span><input name="email" type={role === "student" ? "text" : "email"} autoCapitalize="none" autoCorrect="off" autoComplete="username" maxLength={254} placeholder={role === "student" ? "e.g. pra027" : "name@example.com"} required /></label>
+      <label className="field"><span>{role === "student" ? "Admission number" : "Email address"}</span><input name="email" type={role === "student" ? "text" : "email"} autoCapitalize="none" autoCorrect="off" autoComplete="username" maxLength={254} placeholder={role === "student" ? "e.g. PC/24/1568" : "name@example.com"} required /></label>
       <label className="field"><span>Password</span><input name="password" type="password" autoComplete="current-password" maxLength={256} placeholder="Your password" required /></label>
       {error && <p className="form-error" role="alert">{error}</p>}
       <button className="button button--burgundy portal-login-form__submit" disabled={busy}>{busy ? "Checking your account…" : "Sign in securely"}<span aria-hidden="true">→</span></button>

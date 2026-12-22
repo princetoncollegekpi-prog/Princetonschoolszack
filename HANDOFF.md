@@ -59,3 +59,9 @@ NOT tested: real Supabase, real email, a real phone or printer, e-classroom file
 - Fixed: no 500-pupil cap (students list, CSV import in batches of 500, login slips; offline exam results up to 5000, file limit still 12 MB). Not tested with a large real roll.
 - Not built: attendance alerts to parents, pupils submitting assignments, communication book/inbox.
 - One campus per parent login page: a parent with children in two divisions is set up and signs in in each.
+
+## Logins and ID cards
+- Students sign in with admission number + password (7 digits: admission year + 3 random), generated at registration and CSV import. Changing it is optional (student portal). Usernames are no longer used.
+- Staff sign in with email + generated temporary password, changed at first sign-in.
+- ID cards: single and bulk printing share one path, 85.6 x 54 mm.
+- No new migration. Update the LAN exam server copy (it now signs students in by admission number).

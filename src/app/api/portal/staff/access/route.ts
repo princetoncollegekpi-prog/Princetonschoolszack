@@ -3,6 +3,7 @@ import { and, eq, ne } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { auditLogs, campusMemberships, classArms, classTeachers, profiles, schoolClasses, staff, teacherAssignments } from "@/db/schema";
+import { generateTempPassword } from "@/lib/auth-admin";
 import { isUuid, text } from "@/lib/admin-guard";
 import { getPortalIdentity } from "@/lib/portal-auth";
 
@@ -71,6 +72,7 @@ export async function POST(request: NextRequest) {
   if (me.role !== "super_admin" && (senior.includes(role ?? "") || current.some((m) => senior.includes(m.role)))) return fail("Only the Super Admin can manage heads and admins.", 403);
 
   let createdAuthId = "";
+  let password = "";
   const url = process.env.SUPABASE_URL?.replace(/\/$/, "");
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY ?? "";
   const headers = { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json" };
@@ -85,8 +87,8 @@ export async function POST(request: NextRequest) {
     }
   }
   if (action === "set_login" && !person.profileId && !existingProfileId) {
-    const password = typeof body.password === "string" ? body.password : "";
-    if (!email || !password) return fail("The staff member needs an email and a temporary password.");
+    if (!email) return fail("The staff member needs an email address.");
+    password = generateTempPassword();
     if (!url || !key) return fail("SUPABASE_SERVICE_ROLE_KEY must be set to create logins.", 503);
     const response = await fetch(`${url}/auth/v1/admin/users`, { method: "POST", headers, body: JSON.stringify({ email, password, email_confirm: true }) });
     createdAuthId = response.ok ? (await response.json()).id : "";
@@ -112,7 +114,7 @@ export async function POST(request: NextRequest) {
     if (createdAuthId) await fetch(`${url}/auth/v1/admin/users/${createdAuthId}`, { method: "DELETE", headers });
     return fail("Access was not saved. This campus may already have a head, or the email is already in use.", 409);
   }
-  if (createdAuthId) await remember(createdAuthId, body.password as string);
+  if (createdAuthId) await remember(createdAuthId, password);
   await log(person.id);
-  return NextResponse.json({ ok: true, message: existingProfileId ? "Saved. This person already has a parent login, so their password stays the same." : "Saved." });
+  return NextResponse.json({ ok: true, login: createdAuthId ? { email, password } : undefined, message: existingProfileId ? "Saved. This person already has a parent login, so their password stays the same." : "Saved." });
 }

@@ -23,7 +23,7 @@ export async function POST(request: NextRequest) {
   const campusSlug = typeof body.campus === "string" ? body.campus.trim() : "";
   const role = body.role;
   if (!identifier || identifier.length > 254 || !password || password.length > 256 || !isRole(role)) {
-    return NextResponse.json({ error: "Enter a valid username/email, password, campus and account type." }, { status: 400 });
+    return NextResponse.json({ error: "Enter a valid admission number or email, password, campus and account type." }, { status: 400 });
   }
   if (role !== "student" && !identifier.includes("@")) {
     return NextResponse.json({ error: "Staff and parent sign-in requires the email address assigned by the school." }, { status: 400 });
@@ -32,14 +32,15 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Choose a valid campus." }, { status: 400 });
   }
 
-  const limitKey = `${role}:${email}`;
+  // Admission numbers repeat across campuses, so students are limited per campus.
+  const limitKey = role === "student" ? `${role}:${campusSlug}:${email}` : `${role}:${email}`;
   if (await tooManyAttempts(limitKey)) return NextResponse.json({ error: "Too many sign-in attempts. Wait 15 minutes and try again." }, { status: 429 });
 
   if (role === "student") {
-    const [student] = await db.select().from(students).where(eq(students.username, email)).limit(1);
-    const [campus] = student ? await db.select().from(campuses).where(eq(campuses.id, student.campusId)).limit(1) : [];
-    if (!student || !campus || (campusSlug && campus.slug !== campusSlug) || !student.portalEnabled || student.status !== "active" || !verifyStudentPassword(password, student.passwordSalt, student.passwordHash)) {
-      return NextResponse.json({ error: "Student username or password could not be verified. Use the same login slip details used for the LAN CBT." }, { status: 401 });
+    const [campus] = await db.select().from(campuses).where(eq(campuses.slug, campusSlug)).limit(1);
+    const [student] = campus ? await db.select().from(students).where(and(eq(students.campusId, campus.id), eq(students.admissionNumber, identifier.toUpperCase()))).limit(1) : [];
+    if (!campus || !student || !student.portalEnabled || student.status !== "active" || !verifyStudentPassword(password, student.passwordSalt, student.passwordHash)) {
+      return NextResponse.json({ error: "Admission number or password could not be verified. Check your login slip." }, { status: 401 });
     }
     await createStudentSession(student.id);
     await clearAttempts(limitKey);

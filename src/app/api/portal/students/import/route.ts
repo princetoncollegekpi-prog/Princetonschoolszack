@@ -6,7 +6,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { auditLogs, classArms, guardians, schoolClasses, studentGuardians, students } from "@/db/schema";
 import { getPortalIdentity } from "@/lib/portal-auth";
-import { hashStudentPassword } from "@/lib/student-auth";
+import { generateStudentPassword, hashStudentPassword } from "@/lib/student-auth";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -94,10 +94,12 @@ export async function POST(request: NextRequest) {
   if (!newRows.length) return NextResponse.json({ ok: true, created: 0, skipped, message: "All rows already exist in this campus; no student data was overwritten." });
 
   try {
+    // Rows without a password in the file get one generated.
+    const passwords = newRows.map((row) => row.password || generateStudentPassword(row.admissionDate));
     const imported = await db.transaction(async (tx) => {
-      const studentEntries = newRows.map((row) => {
-        const credentials = row.password ? hashStudentPassword(row.password) : null;
-        return { id: randomUUID(), campusId: identity.campus!.id, admissionNumber: row.admissionNumber, username: row.username || null, passwordSalt: credentials?.salt ?? null, passwordHash: credentials?.hash ?? null, credentialsUpdatedAt: credentials ? new Date() : null, firstName: row.firstName, middleName: row.middleName || null, lastName: row.lastName, dateOfBirth: row.dateOfBirth, gender: row.gender, address: row.address || null, emergencyInformation: row.emergencyInformation || null, admissionDate: row.admissionDate, previousSchool: row.previousSchool || null, classArmId: row.classArmId || null };
+      const studentEntries = newRows.map((row, index) => {
+        const credentials = hashStudentPassword(passwords[index]);
+        return { id: randomUUID(), campusId: identity.campus!.id, admissionNumber: row.admissionNumber, username: row.username || null, passwordSalt: credentials.salt, passwordHash: credentials.hash, credentialsUpdatedAt: new Date(), firstName: row.firstName, middleName: row.middleName || null, lastName: row.lastName, dateOfBirth: row.dateOfBirth, gender: row.gender, address: row.address || null, emergencyInformation: row.emergencyInformation || null, admissionDate: row.admissionDate, previousSchool: row.previousSchool || null, classArmId: row.classArmId || null };
       });
       const guardianEntries = newRows.map((row) => ({ id: randomUUID(), fullName: row.guardianName, phone: row.guardianPhone, email: row.guardianEmail, address: row.guardianAddress || row.address || null }));
       await tx.insert(students).values(studentEntries);
@@ -106,8 +108,10 @@ export async function POST(request: NextRequest) {
       await tx.insert(auditLogs).values({ actorProfileId: identity.profile.id, campusId: identity.campus!.id, action: "students_bulk_imported", entityType: "student_import", metadata: { imported: studentEntries.length, skipped, admissionNumbers: studentEntries.map((student) => student.admissionNumber) } });
       return studentEntries.map(({ id, admissionNumber }) => ({ id, admissionNumber }));
     });
-    for (const entry of imported) { const password = newRows.find((row) => row.admissionNumber === entry.admissionNumber)?.password; if (password) await remember(entry.id, password); }
-    return NextResponse.json({ ok: true, created: imported.length, skipped, message: `${imported.length} student records and guardian links imported; ${skipped} duplicate admission numbers skipped.` }, { status: 201 });
+    // Rows were inserted in newRows order, so the passwords line up by index.
+    for (const [index, entry] of imported.entries()) await remember(entry.id, passwords[index]);
+    const credentials = imported.map((entry, index) => ({ admissionNumber: entry.admissionNumber, password: passwords[index] }));
+    return NextResponse.json({ ok: true, created: imported.length, skipped, credentials, message: `${imported.length} student records and guardian links imported; ${skipped} duplicate admission numbers skipped.` }, { status: 201 });
   } catch (error) {
     if (isDuplicate(error)) return NextResponse.json({ error: "A duplicate admission number appeared during import. No batch records were changed; review the CSV and retry." }, { status: 409 });
     console.error("Bulk student import failed", error);

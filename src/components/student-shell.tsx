@@ -17,7 +17,7 @@ export function StudentShell({ campusName, division, pageLabel, pageSubtitle, ac
       navLabel="Student workspace"
       nav={STUDENT_NAV}
       activeKey={active}
-      footerNote="Your school username and password are the same details used for the LAN CBT."
+      footerNote="Your admission number and password are also used for the LAN CBT."
       rootLabel="Student portal"
       rootHref="/portal/student"
       pageLabel={pageLabel}

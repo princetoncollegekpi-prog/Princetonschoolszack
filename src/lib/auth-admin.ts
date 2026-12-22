@@ -1,8 +1,16 @@
+import { randomInt } from "node:crypto";
+
 /** Supabase Auth admin calls. Server only: these use the service-role key. */
 function config() {
   const url = process.env.SUPABASE_URL?.replace(/\/$/, "");
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   return url && key ? { url, headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json" } } : null;
+}
+
+/** One-time staff password. It must be changed at first sign-in. */
+export function generateTempPassword() {
+  const letters = "ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789";
+  return Array.from({ length: 12 }, () => letters[randomInt(letters.length)]).join("");
 }
 
 export const authAdminReady = () => config() !== null;

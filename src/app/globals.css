@@ -836,7 +836,6 @@ img, svg { display: block; }
 .student-status--graduated { color: #3658a1; background: #eaf0ff; }
 .student-print-button { padding: 6px 8px; border: 1px solid #e3d5b8; color: var(--burgundy); background: white; font-size: 8px; font-weight: 750; white-space: nowrap; }
 .student-print-button:hover { border-color: var(--burgundy); }
-.student-id-print { display: none; }
 .student-id-card { width: 350px; overflow: hidden; border: 1px solid #0d3d91; color: #102d61; background: white; font-family: Arial, sans-serif; }
 .student-id-card__top { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-bottom: 1px solid #d5dce8; }
 .student-id-card__crest { display: grid; place-items: center; width: 43px; height: 43px; border: 2px solid #e4b94d; border-radius: 50%; color: #0d3d91; font-family: Georgia, serif; font-size: 25px; font-weight: 800; }
@@ -877,14 +876,6 @@ img, svg { display: block; }
   .cbt-batch-actions { align-items: stretch; flex-direction: column; }
   .cbt-batch-actions .button { width: 100%; }
 }
-@media print {
-  body:has(.student-id-print) * { visibility: hidden !important; }
-  body:has(.student-id-print) .student-id-print, body:has(.student-id-print) .student-id-print * { visibility: visible !important; }
-  .student-id-print { position: absolute !important; top: 15mm !important; left: 15mm !important; display: block !important; width: 350px !important; }
-  .student-id-card { border: 1px solid #0d3d91 !important; box-shadow: none !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  @page { margin: 12mm; }
-}
-
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
@@ -924,7 +915,7 @@ img, svg { display: block; }
 @media print {
   @page { margin: 8mm; }
   body { background: #fff !important; }
-  .workspace-sidebar, .workspace-topbar, .workspace-page-heading, .class-detail-table, .slip-toolbar, .slip-sheet-header, .student-id-print { display: none !important; }
+  .workspace-sidebar, .workspace-topbar, .workspace-page-heading, .class-detail-table, .slip-toolbar, .slip-sheet-header { display: none !important; }
   .workspace-page, .workspace-main, .workspace-content { display: block !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important; background: #fff !important; }
   .student-slip-sheet { display: block !important; margin: 0 !important; }
   .slip-grid { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 4mm !important; }
@@ -1101,9 +1092,18 @@ img, svg { display: block; }
   body:has(> .bulk-print) > *:not(.bulk-print) { display: none !important; }
   body:has(> .bulk-print) .bulk-print, body:has(> .bulk-print) .bulk-print * { visibility: visible !important; }
   body > .bulk-print { display: block; color: #102d61; background: #fff; }
-  .bulk-print__cards { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; }
+  .bulk-print__cards { display: grid; grid-template-columns: repeat(2, 85.6mm); gap: 5mm; justify-content: center; }
   .bulk-print__cards > div { break-inside: avoid; }
-  .bulk-print .student-id-card { width: 100%; }
+  /* Standard ID card size (85.6 x 54 mm). Print at 100% scale. */
+  .bulk-print .student-id-card { box-sizing: border-box; display: flex; flex-direction: column; width: 85.6mm; height: 54mm; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .bulk-print .student-id-card__top { gap: 2mm; padding: 1.8mm 3mm; }
+  .bulk-print .student-id-card__crest { width: 8mm; height: 8mm; font-size: 14px; }
+  .bulk-print .student-id-card__body { flex: 1; min-height: 0; gap: 3mm; padding: 2mm 3mm; }
+  .bulk-print .student-id-card__body > div:last-child { min-width: 0; }
+  .bulk-print .student-id-card__photo { width: 21mm; height: 27mm; }
+  .bulk-print .student-id-card__body h2 { margin: 1mm 0 1.5mm; font-size: 11px; line-height: 1.15; overflow-wrap: anywhere; }
+  .bulk-print .student-id-card__body dl { grid-template-columns: 20mm minmax(0, 1fr); gap: .6mm 1.5mm; font-size: 7.5px; }
+  .bulk-print .student-id-card__footer { padding: 1.2mm 3mm; }
   .bulk-print table { width: 100%; border-collapse: collapse; font-size: 10px; }
   .bulk-print th, .bulk-print td { border: 1px solid #ccd3dd; padding: 4px; text-align: left; }
   .bulk-print tr { break-inside: avoid; }

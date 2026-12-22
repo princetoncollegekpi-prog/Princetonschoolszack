@@ -229,10 +229,10 @@ async function handle(request, response) {
     const ip = request.socket.remoteAddress || "unknown"; const key = `student:${ip}`;
     if (rateLimited(key)) return sendJson(response, 429, { error: "Too many attempts. Wait five minutes and try again." });
     const body = await bodyJson(request, 8000); const username = clean(body.username, 60).toLowerCase(); const password = clean(body.password, 256);
-    const student = Object.values(store.students).find((row) => row.active && String(row.username || "").toLowerCase() === username);
-    if (!student?.passwordSalt || !student.passwordHash || !password) { failLogin(key); return sendJson(response, 401, { error: "Username or password could not be verified. Use the same details on your school login slip." }); }
+    const student = Object.values(store.students).find((row) => row.active && String(row.admissionNumber || "").toLowerCase() === username);
+    if (!student?.passwordSalt || !student.passwordHash || !password) { failLogin(key); return sendJson(response, 401, { error: "Admission number or password could not be verified. Use the same details on your school login slip." }); }
     const candidate = scryptSync(password, student.passwordSalt, 64).toString("hex");
-    if (!safeEqual(candidate, student.passwordHash)) { failLogin(key); return sendJson(response, 401, { error: "Username or password could not be verified. Use the same details on your school login slip." }); }
+    if (!safeEqual(candidate, student.passwordHash)) { failLogin(key); return sendJson(response, 401, { error: "Admission number or password could not be verified. Use the same details on your school login slip." }); }
     loginAttempts.delete(key); setCookie(response, "lan_student", newSession("student", student.id));
     return sendJson(response, 200, { ok: true, student: { id: student.id, admissionNumber: student.admissionNumber, username: student.username, fullName: student.fullName, className: student.className } });
   }

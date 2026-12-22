@@ -7,7 +7,7 @@ This folder contains a dependency-free Node.js server for a school computer conn
 - Windows 10/11 on a computer that remains powered on and connected to the school router during exams.
 - Node.js 20.6+ (the launch file uses Node's built-in `--env-file`). No `npm install` is required.
 - A firewall rule allowing inbound TCP port `8787` on the school Private network. Do not expose this port to the public internet.
-- A trusted same-school LAN. The local admin password protects the invigilator console; student usernames/passwords are the same school credentials used online. Neither replaces physical invigilation.
+- A trusted same-school LAN. The local admin password protects the invigilator console; student admission numbers and passwords are the same school credentials used online. Neither replaces physical invigilation.
 
 ## First-time setup
 
@@ -16,7 +16,7 @@ This folder contains a dependency-free Node.js server for a school computer conn
 3. Run `start-lan-cbt.bat` again. The console prints a URL such as `http://192.168.1.20:8787`. Give that URL only to devices connected to the school router.
 4. In the online school portal, open **Super Admin → LAN CBT sync**, choose a campus and download its signed question/roster JSON package. Copy it to the LAN host.
 5. Sign in to the LAN CBT administrator console at the printed LAN URL and import the signed package. Student usernames and password hashes are included after teachers generate or CSV-import the school login credentials online.
-6. Students sign in with the same username and password printed on their school login slip/used for the online portal, enter the teacher-issued exam code, start their scheduled exam, and submit. Answers are saved to the LAN computer as they change. Objective questions are scored on that server; theory questions are marked pending teacher review.
+6. Students sign in with the same admission number and password printed on their school login slip/used for the online portal, enter the teacher-issued exam code, start their scheduled exam, and submit. Answers are saved to the LAN computer as they change. Objective questions are scored on that server; theory questions are marked pending teacher review.
 7. When exams are complete, the local administrator downloads the signed result bundle. Restore internet access, sign in to the online portal, open **Super Admin → LAN CBT sync**, and upload that result JSON. Duplicate uploads are safe; a different attempt cannot overwrite an existing submission.
 
 ## Data safety and operations

@@ -53,7 +53,7 @@ export function StudentManager({ initialStudents, classes, campus, logoUrl }: { 
   const csvInput = useRef<HTMLInputElement>(null);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
-  const [printStudent, setPrintStudent] = useState<StudentRow | null>(null);
+  const [logins, setLogins] = useState<{ admissionNumber: string; password: string }[]>([]);
 
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [filters, setFilters] = useState({ className: "", classArmId: "", gender: "", status: "" });
@@ -125,6 +125,12 @@ export function StudentManager({ initialStudents, classes, campus, logoUrl }: { 
     link.download = "students.csv"; link.click(); URL.revokeObjectURL(link.href);
   }
 
+  function downloadLogins() {
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob(["Admission number,Password\r\n" + logins.map((l) => `"${l.admissionNumber}","${l.password.replace(/^[=+\-@\t\r]/, "'$&").replace(/"/g, '""')}"`).join("\r\n")], { type: "text/csv" }));
+    link.download = "student-logins.csv"; link.click(); URL.revokeObjectURL(link.href);
+  }
+
   const filterSelect = (key: keyof typeof filters, label: string, options: [string, string][]) =>
     <select aria-label={label} value={filters[key]} onChange={(event) => setFilters((current) => ({ ...current, [key]: event.target.value }))}><option value="">{label}: all</option>{options.map(([id, text]) => <option key={id} value={id}>{text}</option>)}</select>;
 
@@ -141,12 +147,13 @@ export function StudentManager({ initialStudents, classes, campus, logoUrl }: { 
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
-      const result = (await response.json()) as { error?: string; student?: StudentRow };
+      const result = (await response.json()) as { error?: string; student?: StudentRow; password?: string };
       if (!response.ok || !result.student) throw new Error(result.error ?? "The student record could not be saved.");
       const classChoice = classes.find((option) => option.id === result.student?.classArmId);
       const complete = { ...result.student, className: classChoice?.className ?? null, armName: classChoice?.armName ?? null, guardianRelationship: String(payload.relationship), guardianPhone: String(payload.guardianPhone), guardianEmail: String(payload.guardianEmail) };
       setStudents((items) => [...items, complete].sort((left, right) => left.lastName.localeCompare(right.lastName)));
       setMessage(`${complete.firstName} ${complete.lastName} was added to this campus register.`);
+      if (result.password) setLogins((items) => [...items, { admissionNumber: complete.admissionNumber, password: result.password! }]);
       form.reset();
       setShowForm(false);
     } catch (saveError) {
@@ -192,8 +199,9 @@ export function StudentManager({ initialStudents, classes, campus, logoUrl }: { 
       let summary = "";
       for (let start = 0; start < records.length; start += 500) {
         const response = await fetch(`/api/portal/students/import?campus=${encodeURIComponent(campus)}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ students: records.slice(start, start + 500) }) });
-        const result = await response.json() as { error?: string; message?: string };
+        const result = await response.json() as { error?: string; message?: string; credentials?: { admissionNumber: string; password: string }[] };
         if (!response.ok) throw new Error(`${result.error ?? "Student batch could not be imported."}${records.length > 500 ? ` (Batch starting at file row ${start + 2}; ${start} earlier rows were already imported. Remove them before retrying.)` : ""}`);
+        setLogins((items) => [...items, ...(result.credentials ?? [])]);
         summary = records.length > 500 ? `${records.length} students imported.` : result.message ?? "";
       }
       const rosterResponse = await fetch(`/api/portal/students?campus=${encodeURIComponent(campus)}`, { cache: "no-store" });
@@ -208,30 +216,25 @@ export function StudentManager({ initialStudents, classes, campus, logoUrl }: { 
     }
   }
 
-  function printIdCard(student: StudentRow) {
-    setPrintJob(null);
-    setPrintStudent(student);
-    window.setTimeout(() => window.print(), 180);
-  }
-
-  const [printJob, setPrintJob] = useState<"cards" | "list" | null>(null);
+  const [printJob, setPrintJob] = useState<{ type: "cards" | "list"; rows: StudentRow[] } | null>(null);
   useEffect(() => {
     if (!printJob) return;
     let cancelled = false;
-    const done = () => setPrintJob(null);
-    window.addEventListener("afterprint", done);
-    // Photos must finish loading or they print as empty boxes.
+    // Photos and the logo must finish loading or they print as empty boxes.
+    // The job is not cleared afterwards: some phones report "printed" before the page is drawn.
     void Promise.all(Array.from(document.querySelectorAll<HTMLImageElement>(".bulk-print img"), (img) => img.decode().catch(() => {}))).then(() => { if (!cancelled) window.print(); });
-    return () => { cancelled = true; window.removeEventListener("afterprint", done); };
+    return () => { cancelled = true; };
   }, [printJob]);
 
+  const printIdCard = (student: StudentRow) => setPrintJob({ type: "cards", rows: [student] });
+
   function printChosen(job: "cards" | "list") {
-    if (window.confirm(`Prepare ${job === "cards" ? "ID cards" : "a student list"} for ${chosen.length} student(s)?${hidden ? ` ${hidden} of them are hidden by the current search or filters.` : ""}`)) setPrintJob(job);
+    if (window.confirm(`Prepare ${job === "cards" ? "ID cards" : "a student list"} for ${chosen.length} student(s)?${hidden ? ` ${hidden} of them are hidden by the current search or filters.` : ""}`)) setPrintJob({ type: job, rows: chosen });
   }
 
   const fullName = (student: StudentRow) => [student.firstName, student.middleName, student.lastName].filter(Boolean).join(" ");
 
-  const idCard = (student: StudentRow | null) => <div className="student-id-card"><div className="student-id-card__top"><span className="student-id-card__crest"><SchoolCrest logoUrl={logoUrl} className="crest-fill" /></span><span><strong>PRINCETON SCHOOLS</strong><small>THE SPIRIT OF ACHIEVEMENT</small></span></div><div className="student-id-card__body"><div className="student-id-card__photo">{student?.photographUrl ? <img src={student.photographUrl} alt="" /> : <span>{student ? `${student.firstName[0]}${student.lastName[0]}`.toUpperCase() : "PS"}</span>}</div><div><p>STUDENT IDENTIFICATION</p><h2>{student ? fullName(student) : "Student name"}</h2><dl><dt>Admission no.</dt><dd>{student?.admissionNumber}</dd><dt>Campus / class</dt><dd>{campus}{student?.className ? ` · ${student.className} ${student.armName ?? ""}` : ""}</dd><dt>Academic year</dt><dd>________________</dd></dl></div></div><div className="student-id-card__footer">9/33 Olatunde Omole Street · Surulere, Lagos</div></div>;
+  const idCard = (student: StudentRow) => <div className="student-id-card"><div className="student-id-card__top"><span className="student-id-card__crest"><SchoolCrest logoUrl={logoUrl} className="crest-fill" /></span><span><strong>PRINCETON SCHOOLS</strong><small>THE SPIRIT OF ACHIEVEMENT</small></span></div><div className="student-id-card__body"><div className="student-id-card__photo">{student.photographUrl ? <img src={student.photographUrl} alt="" /> : <span>{`${student.firstName[0]}${student.lastName[0]}`.toUpperCase()}</span>}</div><div><p>STUDENT IDENTIFICATION</p><h2>{fullName(student)}</h2><dl><dt>Admission no.</dt><dd>{student.admissionNumber}</dd><dt>Campus / class</dt><dd>{campus}{student.className ? ` · ${student.className} ${student.armName ?? ""}` : ""}</dd><dt>Academic year</dt><dd>________________</dd></dl></div></div><div className="student-id-card__footer">9/33 Olatunde Omole Street · Surulere, Lagos</div></div>;
 
   return (
     <div className="student-manager">
@@ -241,6 +244,7 @@ export function StudentManager({ initialStudents, classes, campus, logoUrl }: { 
       </div>
       {message && <p className="workspace-toast" role="status">✓ {message}</p>}
       {error && <p className="form-error" role="alert">{error}</p>}
+      {logins.length > 0 && <div className="workspace-toast" role="status"><strong>New student logins (copy or download before leaving this page)</strong><ul>{logins.slice(0, 20).map((login) => <li key={login.admissionNumber}>{login.admissionNumber} · password {login.password}</li>)}</ul>{logins.length > 20 && <p>and {logins.length - 20} more in the download.</p>}<button type="button" className="student-print-button" onClick={downloadLogins}>Download CSV</button></div>}
       {showForm && <form className="student-registration" onSubmit={submit}>
         <div className="form-heading"><div><p className="eyebrow eyebrow--dark">New campus record</p><h3>Register a student</h3></div><span className="form-heading__required">* Required fields</span></div>
         <fieldset><legend><span>01</span> Student details</legend><div className="form-grid">
@@ -289,10 +293,9 @@ export function StudentManager({ initialStudents, classes, campus, logoUrl }: { 
       </div>
       {filtered.length === 0 ? <div className="workspace-empty"><span>♧</span><h3>{students.length ? "No students match this search." : "No students registered yet."}</h3><p>{students.length ? "Try another name, admission number or class." : "Create your first campus record using the registration form. No sample students are included."}</p></div> : <div className="student-table-wrap"><table className="student-table"><thead><tr><th><span className="sr-only">Select</span></th><th>Student</th><th>Admission no.</th><th>Class</th><th>Parent / guardian</th><th>Contact</th><th>Status</th><th><span className="sr-only">Actions</span></th></tr></thead><tbody>{shown.map((student) => <tr key={student.id}><td><input type="checkbox" aria-label={`Select ${fullName(student)}`} disabled={busy} checked={picked.has(student.id)} onChange={(event) => select([student], event.target.checked)} /></td><td><div className="record-person"><RecordAvatar url={student.photographUrl} name={fullName(student)} /><div><strong>{fullName(student)}</strong><small>{student.dateOfBirth ? `DOB ${student.dateOfBirth}` : "Date of birth not recorded"}</small></div></div></td><td><span className="student-number">{student.admissionNumber}</span></td><td>{student.className ? `${student.className} · ${student.armName ?? "—"}` : <span className="muted-dash">Not assigned</span>}{notTaking(student.id) && <small>Not taking: {notTaking(student.id)}</small>}</td><td>{student.guardianName ?? "—"}<small>{student.guardianRelationship ?? ""}</small></td><td>{student.guardianPhone ? <a href={`tel:${student.guardianPhone}`}>{student.guardianPhone}</a> : "—"}<small>{student.guardianEmail ?? ""}</small></td><td><span className={`student-status student-status--${student.status}`}>{student.status}</span></td><td><span style={{ display: "inline-flex", gap: 6, flexWrap: "wrap" }}><PhotoButton campus={campus} kind="student" id={student.id} url={student.photographUrl} onError={setError} onChange={(url) => setStudents((items) => items.map((item) => item.id === student.id ? { ...item, photographUrl: url } : item))} /><button className="student-print-button" type="button" onClick={() => printIdCard(student)}>Print ID card</button></span></td></tr>)}</tbody></table></div>}
       {filtered.length > limit && <button type="button" className="button button--burgundy" onClick={() => setLimit(limit + 200)}>Show more ({filtered.length - limit} left)</button>}
-      {printJob && createPortal(<div className="bulk-print">{printJob === "cards"
-        ? <div className="bulk-print__cards">{chosen.map((student) => <div key={student.id}>{idCard(student)}</div>)}</div>
-        : <><h2>Student list ({chosen.length})</h2><table><thead><tr><th>Admission no.</th><th>Name</th><th>Gender</th><th>Class</th><th>Status</th><th>Guardian</th><th>Phone</th></tr></thead><tbody>{chosen.map((s) => <tr key={s.id}><td>{s.admissionNumber}</td><td>{fullName(s)}</td><td>{s.gender ?? "—"}</td><td>{s.className ? `${s.className} · ${s.armName ?? ""}` : "—"}</td><td>{s.status}</td><td>{s.guardianName ?? "—"}</td><td>{s.guardianPhone ?? "—"}</td></tr>)}</tbody></table></>}</div>, document.body)}
-      <div className="student-id-print" aria-hidden="true">{idCard(printStudent)}</div>
+      {printJob && createPortal(<div className="bulk-print">{printJob.type === "cards"
+        ? <div className="bulk-print__cards">{printJob.rows.map((student) => <div key={student.id}>{idCard(student)}</div>)}</div>
+        : <><h2>Student list ({printJob.rows.length})</h2><table><thead><tr><th>Admission no.</th><th>Name</th><th>Gender</th><th>Class</th><th>Status</th><th>Guardian</th><th>Phone</th></tr></thead><tbody>{printJob.rows.map((s) => <tr key={s.id}><td>{s.admissionNumber}</td><td>{fullName(s)}</td><td>{s.gender ?? "—"}</td><td>{s.className ? `${s.className} · ${s.armName ?? ""}` : "—"}</td><td>{s.status}</td><td>{s.guardianName ?? "—"}</td><td>{s.guardianPhone ?? "—"}</td></tr>)}</tbody></table></>}</div>, document.body)}
     </div>
   );
 }

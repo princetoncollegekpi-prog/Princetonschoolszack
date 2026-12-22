@@ -1,4 +1,4 @@
-import { createHash, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes, randomInt, scryptSync, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { and, eq, gt } from "drizzle-orm";
 import { db } from "@/db";
@@ -6,6 +6,12 @@ import { campuses, schoolSessions, students } from "@/db/schema";
 
 export const STUDENT_SESSION_COOKIE = "princeton_student_session";
 const SESSION_DAYS = 7;
+
+/** Seven digits, e.g. 2024027: the admission year followed by three random digits. */
+export function generateStudentPassword(admissionDate?: string | null) {
+  const year = /^\d{4}/.exec(admissionDate ?? "")?.[0] ?? String(new Date().getFullYear());
+  return `${year}${String(randomInt(0, 1000)).padStart(3, "0")}`;
+}
 
 export function hashStudentPassword(password: string, salt = randomBytes(16).toString("hex")) {
   const hash = scryptSync(password, salt, 64).toString("hex");

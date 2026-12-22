@@ -5,7 +5,7 @@ import { and, asc, eq, inArray, ne, or } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { auditLogs, campusMemberships, classTeachers, profiles, staff, teacherAssignments } from "@/db/schema";
-import { createAuthUser, deleteAuthUser } from "@/lib/auth-admin";
+import { createAuthUser, deleteAuthUser, generateTempPassword } from "@/lib/auth-admin";
 import { getPortalIdentity } from "@/lib/portal-auth";
 
 export const dynamic = "force-dynamic";
@@ -75,8 +75,7 @@ async function registerWithLogin(identity: NonNullable<Awaited<ReturnType<typeof
   const role = (["teacher", "staff", "head_of_campus", "campus_admin"] as const).find((r) => r === input.role);
   if (!role) return fail("Choose a valid role.");
   if (identity.role !== "super_admin" && (role === "head_of_campus" || role === "campus_admin")) return fail("Only the Super Admin can create heads and admins.", 403);
-  const password = typeof input.password === "string" ? input.password : "";
-  if (!password || password !== input.confirmPassword) return fail("Enter matching temporary passwords.");
+  const password = generateTempPassword();
   const campusId = identity.campus!.id;
   const email = row.contactEmail;
   const active = input.accountStatus !== "inactive";
@@ -100,7 +99,7 @@ async function registerWithLogin(identity: NonNullable<Awaited<ReturnType<typeof
     return fail("Registration failed. Nothing was saved.", 503);
   }
   await remember(authUserId, password);
-  return NextResponse.json({ ok: true, message: `${row.fullName} registered. ${active ? "They can sign in now and must change the temporary password." : "The login is inactive until you set their role under Logins and roles."}` }, { status: 201 });
+  return NextResponse.json({ ok: true, login: { email, password }, message: `${row.fullName} registered. ${active ? "They can sign in now and must change the temporary password." : "The login is inactive until you set their role under Logins and roles."}` }, { status: 201 });
 }
 
 export async function PATCH(request: NextRequest) {
