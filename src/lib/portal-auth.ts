@@ -64,11 +64,12 @@ export async function getPortalIdentity(options: { campusSlug?: string; expected
 
   const membershipConditions = [eq(campusMemberships.profileId, profile.id), eq(campusMemberships.campusId, campus.id), eq(campusMemberships.active, true)];
   if (options.expectedRole) membershipConditions.push(eq(campusMemberships.role, options.expectedRole));
-  const [membership] = await db
+  const memberships = await db
     .select({ role: campusMemberships.role })
     .from(campusMemberships)
-    .where(and(...membershipConditions))
-    .limit(1);
+    .where(and(...membershipConditions));
+  // A staff member who is also a parent opens the staff workspace unless the parent role is asked for.
+  const membership = memberships.find((m) => m.role !== "parent") ?? memberships[0];
   if (!membership) return null;
   return { profile, campus, role: membership.role, accessToken };
 }

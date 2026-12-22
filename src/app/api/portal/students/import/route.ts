@@ -1,3 +1,4 @@
+import { isDuplicate } from "@/lib/db-errors";
 import { randomUUID } from "node:crypto";
 import { and, eq, inArray } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
@@ -106,7 +107,7 @@ export async function POST(request: NextRequest) {
     });
     return NextResponse.json({ ok: true, created: imported.length, skipped, message: `${imported.length} student records and guardian links imported; ${skipped} duplicate admission numbers skipped.` }, { status: 201 });
   } catch (error) {
-    if (typeof error === "object" && error !== null && "code" in error && error.code === "23505") return NextResponse.json({ error: "A duplicate admission number appeared during import. No batch records were changed; review the CSV and retry." }, { status: 409 });
+    if (isDuplicate(error)) return NextResponse.json({ error: "A duplicate admission number appeared during import. No batch records were changed; review the CSV and retry." }, { status: 409 });
     console.error("Bulk student import failed", error);
     return NextResponse.json({ error: "Student batch could not be committed." }, { status: 503 });
   }

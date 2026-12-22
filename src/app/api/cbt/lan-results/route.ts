@@ -1,3 +1,4 @@
+import { isDuplicate } from "@/lib/db-errors";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
@@ -31,7 +32,7 @@ export async function POST(request: NextRequest) {
   }
 
   const payload = wrapper.payload as { format?: unknown; version?: unknown; bundleId?: unknown; campus?: { id?: unknown; slug?: unknown }; results?: unknown } | undefined;
-  if (!payload || payload.format !== "princeton-lan-cbt-results" || payload.version !== 1 || typeof payload.bundleId !== "string" || !/^[0-9a-f-]{36}$/i.test(payload.bundleId) || !Array.isArray(payload.results) || payload.results.length > 500) {
+  if (!payload || payload.format !== "princeton-lan-cbt-results" || payload.version !== 1 || typeof payload.bundleId !== "string" || !/^[0-9a-f-]{36}$/i.test(payload.bundleId) || !Array.isArray(payload.results) || payload.results.length > 5000) {
     return NextResponse.json({ error: "Unsupported result bundle format." }, { status: 422 });
   }
   if (!validSignature(payload, wrapper.signature, secret)) return NextResponse.json({ error: "Result signature verification failed. No attempts were imported." }, { status: 401 });
@@ -81,7 +82,7 @@ export async function POST(request: NextRequest) {
       summary[outcome] += 1;
       if (outcome === "rejected" || outcome === "conflict") issues.push({ attemptUid, reason: outcome === "conflict" ? "A different attempt already exists for this student and exam; it was not overwritten." : "Exam, student, class or answer mapping did not match this campus." });
     } catch (error) {
-      if (typeof error === "object" && error !== null && "code" in error && error.code === "23505") { summary.conflict += 1; issues.push({ attemptUid, reason: "A conflicting attempt already exists; existing results were not changed." }); }
+      if (isDuplicate(error)) { summary.conflict += 1; issues.push({ attemptUid, reason: "A conflicting attempt already exists; existing results were not changed." }); }
       else { summary.rejected += 1; issues.push({ attemptUid, reason: "Attempt could not be stored." }); console.error("LAN CBT attempt import failed", error); }
     }
   }

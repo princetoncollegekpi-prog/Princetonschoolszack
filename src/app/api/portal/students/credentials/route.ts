@@ -2,7 +2,7 @@ import { randomInt } from "node:crypto";
 import { and, eq, inArray } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
-import { auditLogs, classArms, schoolClasses, staff, students, teacherAssignments } from "@/db/schema";
+import { auditLogs, classArms, schoolClasses, staff, students, classTeachers } from "@/db/schema";
 import { getPortalIdentity } from "@/lib/portal-auth";
 import { hashStudentPassword } from "@/lib/student-auth";
 
@@ -17,8 +17,8 @@ async function authorize(request: NextRequest) {
   if (identity.role !== "teacher") return null;
   const [teacher] = await db.select({ id: staff.id }).from(staff).where(and(eq(staff.profileId, identity.profile.id), eq(staff.campusId, identity.campus.id), eq(staff.active, true))).limit(1);
   if (!teacher) return null;
-  const assignments = await db.select({ classArmId: teacherAssignments.classArmId }).from(teacherAssignments).where(and(eq(teacherAssignments.staffId, teacher.id), eq(teacherAssignments.active, true)));
-  return { identity, classArmIds: [...new Set(assignments.map((assignment) => assignment.classArmId))] };
+  const own = await db.select({ classArmId: classTeachers.classArmId }).from(classTeachers).where(eq(classTeachers.staffId, teacher.id));
+  return { identity, classArmIds: own.map((row) => row.classArmId) };
 }
 
 async function uniqueUsername(firstName: string) {
@@ -41,9 +41,9 @@ export async function POST(request: NextRequest) {
   let body: { classArmId?: unknown; studentIds?: unknown; reset?: unknown; password?: unknown };
   try { body = await request.json(); } catch { return NextResponse.json({ error: "Submit valid credential options." }, { status: 400 }); }
   const classArmId = typeof body.classArmId === "string" && /^[0-9a-f-]{36}$/i.test(body.classArmId) ? body.classArmId : null;
-  const studentIds = Array.isArray(body.studentIds) ? body.studentIds.filter((id): id is string => typeof id === "string" && /^[0-9a-f-]{36}$/i.test(id)).slice(0, 500) : [];
+  const studentIds = Array.isArray(body.studentIds) ? body.studentIds.filter((id): id is string => typeof id === "string" && /^[0-9a-f-]{36}$/i.test(id)).slice(0, 5000) : [];
   const reset = body.reset === true;
-  const fixedPassword = typeof body.password === "string" && /^\d{6,12}$/.test(body.password) ? body.password : null;
+  const fixedPassword = !auth.classArmIds && typeof body.password === "string" && /^\d{6,12}$/.test(body.password) ? body.password : null;
 
   if (auth.classArmIds && (!classArmId || !auth.classArmIds.includes(classArmId))) return NextResponse.json({ error: "Teachers can prepare slips only for their assigned class arms." }, { status: 403 });
   if (classArmId) {
@@ -54,7 +54,7 @@ export async function POST(request: NextRequest) {
   const conditions = [eq(students.campusId, auth.identity.campus!.id), eq(students.status, "active")];
   if (classArmId) conditions.push(eq(students.classArmId, classArmId));
   if (studentIds.length) conditions.push(inArray(students.id, studentIds));
-  const rows = await db.select().from(students).where(and(...conditions)).limit(500);
+  const rows = await db.select().from(students).where(and(...conditions));
   if (!rows.length) return NextResponse.json({ error: "No students match this class or selection." }, { status: 404 });
 
   const credentials: { studentId: string; fullName: string; admissionNumber: string; username: string; password: string | null; generated: boolean }[] = [];
