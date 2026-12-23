@@ -21,17 +21,17 @@ describe("sidebar consistency", () => {
 
   it("gives every campus manager the same full list, independent of the page", () => {
     for (const role of ["head_of_campus", "campus_admin", "super_admin"]) {
-      expect(campusNav("college", role).map((i) => i.key)).toEqual(["overview", "my-class", "attendance", "scores", "reports", "classroom", "communication", "students", "parents", "staff", "classes", "cbt", "cbt-analysis", "admissions"]);
+      expect(campusNav("college", role).map((i) => i.key)).toEqual(["overview", "my-class", "attendance", "scores", "reports", "classroom", "students", "parents", "staff", "classes", "cbt", "admissions"]);
     }
   });
 
   it("limits teachers to their own tools and hides admin pages", () => {
-    expect(campusNav("college", "teacher").map((i) => i.key)).toEqual(["overview", "my-class", "attendance", "scores", "reports", "classroom", "communication", "cbt", "cbt-analysis"]);
+    expect(campusNav("college", "teacher").map((i) => i.key)).toEqual(["overview", "my-class", "attendance", "scores", "reports", "classroom", "cbt"]);
     expect(campusNav("college", "parent").map((i) => i.key)).toEqual(["overview"]);
   });
 
   it("student navigation is fixed", () => {
-    expect(STUDENT_NAV.map((i) => i.label)).toEqual(["Home", "Announcements", "Report Card", "Previous Lessons", "My Profile"]);
+    expect(STUDENT_NAV.map((i) => i.label)).toEqual(["My portal", "Report cards", "E-classroom", "Offline CBT runner", "Campus portals"]);
   });
 
   it("no portal page draws its own sidebar any more", () => {

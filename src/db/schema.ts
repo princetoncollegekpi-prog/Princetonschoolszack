@@ -756,15 +756,3 @@ export const studentSubjectExclusions = pgTable("student_subject_exclusions", {
   studentId: uuid("student_id").notNull().references(() => students.id, { onDelete: "cascade" }),
   subjectId: uuid("subject_id").notNull().references(() => subjects.id, { onDelete: "cascade" }),
 }, (table) => [uniqueIndex("student_subject_exclusions_unique").on(table.studentId, table.subjectId)]);
-
-export const communicationMessages = pgTable("communication_messages", {
-  id: uuid("id").defaultRandom().primaryKey(),
-  campusId: uuid("campus_id").notNull().references(() => campuses.id),
-  classArmId: uuid("class_arm_id").notNull().references(() => classArms.id),
-  parentId: uuid("parent_id"),
-  authorId: uuid("author_id").notNull(),
-  authorName: text("author_name").notNull(),
-  fromStaff: boolean("from_staff").notNull(),
-  body: text("body").notNull(),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-});
