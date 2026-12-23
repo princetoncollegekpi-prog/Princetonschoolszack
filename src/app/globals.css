@@ -1108,3 +1108,32 @@ img, svg { display: block; }
   .bulk-print th, .bulk-print td { border: 1px solid #ccd3dd; padding: 4px; text-align: left; }
   .bulk-print tr { break-inside: avoid; }
 }
+
+/* Classic layout matching the school's previous portal */
+.classic { display: grid; grid-template-columns: 250px 1fr; min-height: 100vh; background: #fff; color: #333; font-family: Arial, Helvetica, sans-serif; color-scheme: light; }
+.classic__side { background: #333; color: #eee; }
+.classic__photo { padding: 10px; }
+.classic__photo .record-avatar { display: flex; width: 100%; height: auto; aspect-ratio: 4 / 5; border-radius: 4px; font-size: 48px; }
+.classic__photo img, .classic__teachers img { width: 100%; height: 100%; object-fit: cover; }
+.classic__name { padding: 0 14px; }
+.classic nav a, .classic summary { display: block; padding: 12px 16px; border-top: 1px solid #222; color: inherit; cursor: pointer; }
+.classic details a { padding-left: 36px; background: #2a2a2a; }
+.classic__out { padding: 16px; display: grid; gap: 10px; }
+.classic__main { min-width: 0; padding: 16px; }
+.classic__top { padding-bottom: 10px; border-bottom: 1px solid #999; display: flex; gap: 16px; justify-content: space-between; }
+.classic__panel { border: 1px solid #ddd; margin-top: 20px; padding: 0 16px 16px; overflow-x: auto; }
+.classic__panel h2 { margin: 0 -16px 16px; padding: 12px 16px; background: #f4f4f4; font-size: 17px; }
+.classic__panel th, .classic__panel td { text-align: left; padding: 6px 14px 6px 0; }
+.classic__tiles { display: flex; flex-wrap: wrap; justify-content: space-around; gap: 20px; }
+.classic__tiles a { display: grid; gap: 8px; text-align: center; color: #337ab7; }
+.classic__tiles span { border: 1px solid #000; width: 150px; height: 150px; display: grid; place-items: center; font-size: 72px; }
+.classic--student, .classic--student .classic__side { background: #e9ebee; color: #333; }
+.classic--student nav a { border: 0; padding: 6px 26px; color: #06c; }
+.classic--student nav a[aria-current] { background: #08c; color: #fff; }
+.classic--student nav small { display: block; padding: 0 14px; color: #888; }
+.classic__home { display: grid; grid-template-columns: minmax(0, 1fr) 230px; gap: 24px; }
+.classic__teachers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center; font-size: 11px; color: #337ab7; }
+.classic__teachers .record-avatar { display: flex; width: 100%; height: 72px; border-radius: 3px; }
+.cb { background: #dfffcc; padding: 14px; margin-top: 14px; }
+.cb--staff { background: #fff; border-top: 34px solid #3b5998; }
+@media (max-width: 800px) { .classic, .classic__home { grid-template-columns: 1fr; } .classic__photo { width: 120px; } }

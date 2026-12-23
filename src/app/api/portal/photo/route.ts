@@ -63,6 +63,8 @@ export async function GET(request: NextRequest) {
       if (child) campusId = identity.campus.id;
     } else if (identity.role !== "student") campusId = identity.campus.id;
   }
+  // Pupils see photos of staff on their own campus (E-classroom teacher grid).
+  if (!campusId && kind === "staff") campusId = (await getStudentSession())?.student.campusId ?? null;
   if (!campusId && kind === "student") {
     const session = await getStudentSession();
     if (session?.student.id === id) campusId = session.student.campusId;
