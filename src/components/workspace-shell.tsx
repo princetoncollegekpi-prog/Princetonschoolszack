@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { MyPhoto } from "@/components/my-photo";
 import { LogoutButton } from "@/components/logout-button";
 import { SchoolWordmark } from "@/components/school-mark";
 
@@ -73,6 +74,7 @@ export function WorkspaceShell({
             {pageSubtitle && <p>{pageSubtitle}</p>}
           </div>
           <div className="workspace-topbar__actions">
+            <MyPhoto />
             {topbarAction && <a href={topbarAction.href} className="workspace-topbar__public">{topbarAction.label}</a>}
             <Link href="/" className="workspace-topbar__public">{publicLabel} ↗</Link>
           </div>

@@ -5,7 +5,7 @@ import { academicSessions, academicTerms, assessments, auditLogs, classArms, cla
 import { isUuid, text } from "@/lib/admin-guard";
 import { getPortalIdentity } from "@/lib/portal-auth";
 import { getSiteContent } from "@/lib/site-content";
-import { BEHAVIOURS, compute, DEFAULT_SETTINGS, headComment } from "@/lib/report";
+import { BEHAVIOURS, compute, DEFAULT_SETTINGS, headComment, isMockClass, isMockReport, STANDARD_ASSESSMENTS, STANDARD_REPORTS } from "@/lib/report";
 
 export const dynamic = "force-dynamic";
 const fail = (error: string, status = 422) => NextResponse.json({ error }, { status });
@@ -27,6 +27,9 @@ async function context(request: NextRequest) {
   const terms = await db.select({ id: academicTerms.id, name: academicTerms.name, endsOn: academicTerms.endsOn, session: academicSessions.name }).from(academicTerms)
     .innerJoin(academicSessions, eq(academicTerms.sessionId, academicSessions.id)).where(eq(academicSessions.campusId, campus.id)).orderBy(asc(academicSessions.name), asc(academicTerms.startsOn));
   const types = await db.select().from(reportTypes).where(eq(reportTypes.campusId, campus.id)).orderBy(asc(reportTypes.name));
+  // First, second then third term, with the report types in their usual order inside each.
+  const order = (name: string) => { const i = STANDARD_REPORTS.findIndex((r) => r.name === name); return i < 0 ? STANDARD_REPORTS.length : i; };
+  types.sort((a, b) => terms.findIndex((t) => t.id === a.termId) - terms.findIndex((t) => t.id === b.termId) || order(a.name) - order(b.name));
   const [saved] = await db.select().from(reportSettings).where(eq(reportSettings.campusId, campus.id));
   const list = await db.select().from(assessments).where(eq(assessments.campusId, campus.id)).orderBy(asc(assessments.name));
   return { me, campus, manager, classes, terms, types, list, settings: saved ?? { campusId: campus.id, ...DEFAULT_SETTINGS } };
@@ -58,7 +61,7 @@ async function build(c: Context, type: Context["types"][number], klass: Context[
       ...results.get(p.id)!,
       name: [p.firstName, p.middleName, p.lastName].filter(Boolean).join(" "), firstName: p.firstName, admissionNumber: p.admissionNumber, photo: p.photographUrl,
       className: `${klass.className} ${klass.armName}`, numberInClass: roster.length, classTeacher: teacher?.name ?? "",
-      heading: type.heading || "School report sheet", title: `${term.name} ${type.name} report card ${term.session}`,
+      heading: type.heading || "School report sheet", title: `${term.name}${type.name === "End of term" ? "" : ` ${type.name}`} report card ${term.session}`,
       columns: type.columns.map(({ label, max }) => ({ label, max })), resumes: type.resumesOn,
       school: c.campus.name, address: c.campus.address, motto: c.settings.motto,
       autoHead: results.get(p.id)!.rows.length ? headComment(results.get(p.id)!.average, p.firstName, c.settings) : "",
@@ -85,6 +88,7 @@ export async function GET(request: NextRequest) {
   const type = c.types.find((t) => t.id === q.get("typeId"));
   const klass = c.classes.find((k) => k.id === q.get("classArmId"));
   if (q.get("classArmId") && !klass) return fail("Only the class teacher or an administrator can prepare this class.", 403);
+  if (type && klass && isMockReport(type.name) && !isMockClass(klass.className)) return fail("Mock report cards are for Grade 9 and Grade 12 classes only.");
   const built = type && klass ? await build(c, type, klass) : { cards: [], notEntered: [] };
   return NextResponse.json({
     manager: c.manager, terms: c.terms, types: c.types, settings: c.settings,
@@ -103,6 +107,46 @@ export async function POST(request: NextRequest) {
   const campusId = c.campus.id;
   const log = (entityId: string, metadata: Record<string, unknown> = {}) => db.insert(auditLogs).values({ actorProfileId: c.me.profile.id, campusId, action, entityType: "report", entityId, metadata });
   const done = () => NextResponse.json({ ok: true });
+
+  if (action === "create_standard") {
+    if (!c.manager) return fail("Only administrators can set up report cards.", 403);
+    const terms = c.terms.filter((t) => t.session === body.session);
+    if (!terms.length) return fail("Choose a session.");
+    const offered = await db.select({ classArmId: classSubjects.classArmId, subjectId: classSubjects.subjectId, className: schoolClasses.name }).from(classSubjects)
+      .innerJoin(classArms, eq(classSubjects.classArmId, classArms.id)).innerJoin(schoolClasses, eq(classArms.classId, schoolClasses.id))
+      .where(and(eq(schoolClasses.campusId, campusId), eq(classSubjects.active, true), eq(classArms.active, true)));
+    if (!offered.length) return fail("Add classes and give them subjects first.");
+    const mock = offered.filter((o) => isMockClass(o.className));
+    const unique = (list: string[]) => [...new Set(list)];
+    let count = 0;
+    await db.transaction(async (tx) => {
+      for (const term of terms) {
+        const ids = new Map<string, string>();
+        for (const item of STANDARD_ASSESSMENTS) {
+          const rows = item.mock ? mock : offered;
+          if (!rows.length) continue;
+          const found = c.list.find((a) => a.termId === term.id && a.name.toLowerCase() === item.name.toLowerCase());
+          const classArmIds = unique([...(found?.classArmIds ?? []), ...rows.map((r) => r.classArmId)]);
+          const subjectIds = unique([...(found?.subjectIds ?? []), ...rows.map((r) => r.subjectId)]);
+          // Running this again adds new classes and subjects; existing maximums and scores are left alone.
+          if (found) { await tx.update(assessments).set({ classArmIds, subjectIds }).where(eq(assessments.id, found.id)); ids.set(item.name, found.id); }
+          else {
+            const [made] = await tx.insert(assessments).values({ campusId, termId: term.id, name: item.name, maxScore: String(item.maxScore), classArmIds, subjectIds }).returning({ id: assessments.id });
+            ids.set(item.name, made.id);
+          }
+        }
+        for (const report of STANDARD_REPORTS) {
+          if (c.types.some((t) => t.termId === term.id && t.name.toLowerCase() === report.name.toLowerCase())) continue;
+          const columns = report.columns.map(({ label, max, from }) => ({ label, max, assessmentIds: from.flatMap((name) => ids.get(name) ?? []) }));
+          if (columns.some((col) => !col.assessmentIds.length)) continue;
+          await tx.insert(reportTypes).values({ campusId, termId: term.id, name: report.name, columns });
+          count++;
+        }
+      }
+    });
+    await log(campusId, { session: body.session, created: count });
+    return NextResponse.json({ ok: true, message: count ? `${count} report card types created for ${body.session}.` : "All standard report cards already exist. Classes and subjects were brought up to date." });
+  }
 
   if (action === "save_settings" || action === "save_type" || action === "delete_type") {
     if (!c.manager) return fail("Only administrators can change report types and comments.", 403);
@@ -145,6 +189,7 @@ export async function POST(request: NextRequest) {
   const type = c.types.find((t) => t.id === body.typeId);
   const klass = c.classes.find((k) => k.id === body.classArmId);
   if (!type || !klass) return fail("That report or class is not available to you.", 403);
+  if (isMockReport(type.name) && !isMockClass(klass.className)) return fail("Mock report cards are for Grade 9 and Grade 12 classes only.");
   const { cards } = await build(c, type, klass);
   const wanted = Array.isArray(body.studentIds) ? body.studentIds : [body.studentId];
   const chosen = cards.filter((card) => wanted.includes(card.studentId));

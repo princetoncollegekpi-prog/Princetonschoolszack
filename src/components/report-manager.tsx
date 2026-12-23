@@ -33,7 +33,7 @@ export function ReportManager({ campus }: { campus: string }) {
     try {
       const response = await fetch(base, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...pick, ...body }) });
       const result = await response.json();
-      setMessage(response.ok ? (result.count ? `Done: ${result.count} card(s).` : "Saved.") : result.error);
+      setMessage(response.ok ? result.message ?? (result.count ? `Done: ${result.count} card(s).` : "Saved.") : result.error);
       if (response.ok) await load();
       return response.ok;
     } catch { setMessage("Not saved. Check your connection and try again."); return false; }
@@ -131,6 +131,12 @@ function Setup({ data, busy, send }: { data: Data; busy: boolean; send: Send }) 
   ] });
   return (
     <details className="no-print"><summary>Set up report types and head comments</summary>
+      <form onSubmit={(e) => { e.preventDefault(); void send({ action: "create_standard", session: new FormData(e.currentTarget).get("session") }); }}>
+        <h3>Standard report cards for all three terms</h3>
+        <p>Creates Mid-term, End of term, Mock (Grade 9 and 12) and Weekly assessment report cards for First, Second and Third Term, with their score columns.</p>
+        <select name="session" aria-label="Session" required><option value="">- session -</option>{[...new Set(data.terms.map((t) => t.session))].reverse().map((s) => <option key={s}>{s}</option>)}</select>
+        <button disabled={busy}>Create report cards</button>
+      </form>
       <form onSubmit={async (e) => { e.preventDefault(); if (await send({ action: "save_type", ...form })) setForm({ ...form, id: "", name: "", columns: [blank()] }); }}>
         <h3>{form.id ? "Edit report type" : "New report type"}</h3>
         <select aria-label="Term" value={form.termId} onChange={(e) => setForm({ ...form, termId: e.target.value, columns: [blank()] })} required><option value="">- term -</option>{data.terms.map((t) => <option key={t.id} value={t.id}>{t.session} · {t.name}</option>)}</select>

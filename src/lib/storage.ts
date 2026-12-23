@@ -115,3 +115,24 @@ export async function readPrivatePhoto(path: string) {
   const response = await fetch(`${settings.url}/storage/v1/object/${PHOTO_BUCKET}/${path}`, { headers: { apikey: settings.key, Authorization: `Bearer ${settings.key}` }, signal: AbortSignal.timeout(10_000) }).catch(() => null);
   return response?.ok ? response : null;
 }
+
+/** A signed-in account's own photo (Super Admin, admins without a staff record, parents). One file per account. */
+export async function saveAccountPhoto(file: unknown, profileId: string): Promise<{ ok: true } | { ok: false; error: string; status: number }> {
+  if (!(file instanceof File) || file.size === 0) return { ok: false, error: "Choose an image file to upload.", status: 422 };
+  if (file.size > MAX_IMAGE_BYTES) return { ok: false, error: "Photos must be 4 MB or smaller.", status: 413 };
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const type = detectImageType(bytes);
+  if (!type) return { ok: false, error: "Only JPG, PNG or WebP images can be uploaded.", status: 415 };
+  const settings = config();
+  if (!settings) return { ok: false, error: "Image storage is not configured.", status: 503 };
+  try {
+    await ensureBucket(settings.url, settings.key, PHOTO_BUCKET);
+    const response = await fetch(`${settings.url}/storage/v1/object/${PHOTO_BUCKET}/accounts/${profileId}`, {
+      method: "POST",
+      headers: { apikey: settings.key, Authorization: `Bearer ${settings.key}`, "Content-Type": type, "x-upsert": "true" },
+      body: bytes,
+      signal: AbortSignal.timeout(20_000),
+    });
+    return response.ok ? { ok: true } : { ok: false, error: "The photo could not be stored.", status: 502 };
+  } catch { return { ok: false, error: "The image storage service did not respond.", status: 502 }; }
+}

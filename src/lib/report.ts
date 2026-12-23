@@ -81,3 +81,21 @@ export function compute({ classArmId, columns, pupils, subjects, assessments, sc
   for (const r of ranked) { r.position = rank(r.average, ranked.map((x) => x.average)); r.ranked = ranked.length; }
   return { results, notEntered };
 }
+
+/** Mock exams are for Grade 9 (JSS 3) and Grade 12 (SS 3) classes only. */
+export const isMockClass = (name: string) => /\b(grade|year|basic)\s*(9|12)\b|\bj\.?\s?s\.?\s?(s\.?)?\s?3\b|\bs\.?\s?s\.?\s?(s\.?)?\s?3\b/i.test(name);
+export const isMockReport = (name: string) => name.trim().toLowerCase().startsWith("mock");
+
+const weeks = [1, 2, 3, 4, 5].map((n) => `Week ${n}`);
+export const STANDARD_ASSESSMENTS = [
+  ...weeks.map((name) => ({ name, maxScore: 20, mock: false })),
+  { name: "Mid-term Test", maxScore: 60, mock: false },
+  { name: "Examination", maxScore: 60, mock: false },
+  { name: "Mock Examination", maxScore: 100, mock: true },
+];
+export const STANDARD_REPORTS = [
+  { name: "Mid-term", columns: [{ label: "Test", max: 60, from: ["Mid-term Test"] }, { label: "Weekly work", max: 40, from: weeks.slice(0, 4) }] },
+  { name: "End of term", columns: [{ label: "Weekly work", max: 20, from: weeks }, { label: "Mid-term", max: 20, from: ["Mid-term Test"] }, { label: "Exam", max: 60, from: ["Examination"] }] },
+  { name: "Mock (Grade 9 & 12)", columns: [{ label: "Mock exam", max: 100, from: ["Mock Examination"] }] },
+  { name: "Weekly assessment", columns: weeks.map((week) => ({ label: week, max: 20, from: [week] })) },
+];

@@ -1108,3 +1108,4 @@ img, svg { display: block; }
   .bulk-print th, .bulk-print td { border: 1px solid #ccd3dd; padding: 4px; text-align: left; }
   .bulk-print tr { break-inside: avoid; }
 }
+.my-photo { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-size: 12px; }

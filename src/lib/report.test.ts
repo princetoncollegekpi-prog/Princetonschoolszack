@@ -39,3 +39,17 @@ describe("report calculations", () => {
     expect(headComment(49.99, "Ada", DEFAULT_SETTINGS)).toContain("harder");
   });
 });
+
+import { isMockClass, STANDARD_ASSESSMENTS, STANDARD_REPORTS } from "@/lib/report";
+import { expect as check, it as test_ } from "vitest";
+
+test_("standard report cards add up to 100 and use known assessments", () => {
+  for (const report of STANDARD_REPORTS) {
+    check(report.columns.reduce((sum, c) => sum + c.max, 0)).toBe(100);
+    for (const name of report.columns.flatMap((c) => c.from)) check(STANDARD_ASSESSMENTS.map((a) => a.name)).toContain(name);
+  }
+});
+test_("mock classes are Grade 9 and 12 only", () => {
+  for (const name of ["Grade 9 A", "Grade 12 Science", "JSS 3 A", "JSS3 Gold", "SS 3 Art", "SSS3 B", "Basic 9 A", "Year 12 A"]) check(isMockClass(name), name).toBe(true);
+  for (const name of ["Grade 1 A", "Grade 2 A", "JSS 1 A", "SS 2 B", "Primary 3 A", "Nursery 3 A", "Grade 10 A"]) check(isMockClass(name), name).toBe(false);
+});

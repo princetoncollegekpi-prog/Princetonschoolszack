@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { SelectAllCheckbox } from "@/components/select-all";
 import { PhotoButton, RecordAvatar } from "@/components/record-photo";
+import { uploadPhoto } from "@/lib/upload-photo";
 
 type StudentRow = {
   id: string;
@@ -140,7 +141,10 @@ export function StudentManager({ initialStudents, classes, campus, logoUrl }: { 
     setError("");
     setMessage("");
     const form = event.currentTarget;
-    const payload = Object.fromEntries(new FormData(form).entries());
+    const fields = new FormData(form);
+    const photo = fields.get("photo");
+    fields.delete("photo");
+    const payload = Object.fromEntries(fields.entries());
     try {
       const response = await fetch(`/api/portal/students?campus=${encodeURIComponent(campus)}`, {
         method: "POST",
@@ -151,11 +155,18 @@ export function StudentManager({ initialStudents, classes, campus, logoUrl }: { 
       if (!response.ok || !result.student) throw new Error(result.error ?? "The student record could not be saved.");
       const classChoice = classes.find((option) => option.id === result.student?.classArmId);
       const complete = { ...result.student, className: classChoice?.className ?? null, armName: classChoice?.armName ?? null, guardianRelationship: String(payload.relationship), guardianPhone: String(payload.guardianPhone), guardianEmail: String(payload.guardianEmail) };
+      let photoError = "";
+      if (photo instanceof File && photo.size) {
+        const uploaded = await uploadPhoto(campus, "student", complete.id, photo);
+        if (uploaded.url) complete.photographUrl = uploaded.url;
+        else photoError = `The student was saved, but the photo was not: ${uploaded.error ?? "upload failed."} Use "Add photo" in the list.`;
+      }
       setStudents((items) => [...items, complete].sort((left, right) => left.lastName.localeCompare(right.lastName)));
       setMessage(`${complete.firstName} ${complete.lastName} was added to this campus register.`);
       if (result.password) setLogins((items) => [...items, { admissionNumber: complete.admissionNumber, password: result.password! }]);
       form.reset();
       setShowForm(false);
+      if (photoError) setError(photoError);
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : "The student record could not be saved.");
     } finally {
@@ -257,6 +268,7 @@ export function StudentManager({ initialStudents, classes, campus, logoUrl }: { 
           <label className="field"><span>Gender <b>*</b></span><select name="gender" defaultValue="" required><option value="" disabled>Select</option><option>Female</option><option>Male</option></select></label>
           <label className="field"><span>Admission date <b>*</b></span><input name="admissionDate" type="date" required /></label>
           <label className="field field--wide"><span>Home address</span><input name="address" maxLength={900} autoComplete="street-address" /></label>
+          <label className="field"><span>Passport photo</span><input name="photo" type="file" accept="image/jpeg,image/png,image/webp" /></label>
           <label className="field"><span>Previous school</span><input name="previousSchool" maxLength={180} /></label>
           <label className="field"><span>Medical / emergency notes</span><input name="emergencyInformation" maxLength={1500} /></label>
         </div></fieldset>

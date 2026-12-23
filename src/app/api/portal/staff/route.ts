@@ -62,7 +62,7 @@ export async function POST(request: NextRequest) {
       await tx.insert(auditLogs).values({ actorProfileId: identity.profile.id, campusId: identity.campus!.id, action: "staff_directory_imported", entityType: "staff_import", metadata: { created: entries.length, skipped, staffNumbers: entries.map((entry) => entry.staffNumber) } });
       return entries.map(({ id, staffNumber, fullName }) => ({ id, staffNumber, fullName }));
     });
-    return NextResponse.json({ ok: true, created: created.length, skipped, message: `${created.length} staff records created; ${skipped} duplicate staff numbers skipped. Auth accounts must be linked separately.` }, { status: 201 });
+    return NextResponse.json({ ok: true, id: created[0]?.id, created: created.length, skipped, message: `${created.length} staff records created; ${skipped} duplicate staff numbers skipped. Auth accounts must be linked separately.` }, { status: 201 });
   } catch (error) {
     if (isDuplicate(error)) return NextResponse.json({ error: "A duplicate staff number appeared during import. No batch records were changed." }, { status: 409 });
     console.error("Staff directory import failed", error);
@@ -85,10 +85,12 @@ async function registerWithLogin(identity: NonNullable<Awaited<ReturnType<typeof
   if (sameProfile) return fail("This email already has an account. Register without a login, then link it under Logins and roles.", 409);
   const authUserId = await createAuthUser(email, password);
   if (!authUserId) return fail("The login could not be created, so nothing was saved. Check the email and the server's Supabase settings.", 503);
+  let staffId = "";
   try {
     await db.transaction(async (tx) => {
       const [profile] = await tx.insert(profiles).values({ authUserId, email, fullName: row.fullName, forcePasswordChange: true }).returning({ id: profiles.id });
       const [person] = await tx.insert(staff).values({ profileId: profile.id, campusId, staffNumber: row.staffNumber, fullName: row.fullName, contactEmail: email, contactPhone: row.contactPhone, department: row.department || null, designation: row.designation || null, employmentDate: row.employmentDate || null, active: true }).returning({ id: staff.id });
+      staffId = person.id;
       await tx.insert(campusMemberships).values({ profileId: profile.id, campusId, role, active });
       await tx.insert(auditLogs).values({ actorProfileId: identity.profile.id, campusId, action: "staff_registered_with_login", entityType: "staff", entityId: person.id, metadata: { role, active } });
     });
@@ -99,7 +101,7 @@ async function registerWithLogin(identity: NonNullable<Awaited<ReturnType<typeof
     return fail("Registration failed. Nothing was saved.", 503);
   }
   await remember(authUserId, password);
-  return NextResponse.json({ ok: true, login: { email, password }, message: `${row.fullName} registered. ${active ? "They can sign in now and must change the temporary password." : "The login is inactive until you set their role under Logins and roles."}` }, { status: 201 });
+  return NextResponse.json({ ok: true, id: staffId, login: { email, password }, message: `${row.fullName} registered. ${active ? "They can sign in now and must change the temporary password." : "The login is inactive until you set their role under Logins and roles."}` }, { status: 201 });
 }
 
 export async function PATCH(request: NextRequest) {
