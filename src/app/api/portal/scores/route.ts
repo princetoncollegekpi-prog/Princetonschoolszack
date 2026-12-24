@@ -4,6 +4,7 @@ import { db } from "@/db";
 import { academicSessions, academicTerms, assessmentScores, assessments, auditLogs, classArms, classSubjects, componentScores, feeInvoices, reportCards, reportTypes, schoolClasses, staff, students, studentSubjectExclusions, subjects, teacherAssignments } from "@/db/schema";
 import { isUuid, text } from "@/lib/admin-guard";
 import { getPortalIdentity } from "@/lib/portal-auth";
+import { sortAssessments } from "@/lib/sort-assessments";
 
 export const dynamic = "force-dynamic";
 const fail = (error: string, status = 422) => NextResponse.json({ error }, { status });
@@ -23,7 +24,7 @@ async function context(request: NextRequest) {
   }
   const terms = await db.select({ id: academicTerms.id, name: academicTerms.name, session: academicSessions.name, sessionId: academicSessions.id, startsOn: academicTerms.startsOn, endsOn: academicTerms.endsOn, sessionStartsOn: academicSessions.startsOn, sessionEndsOn: academicSessions.endsOn })
     .from(academicTerms).innerJoin(academicSessions, eq(academicTerms.sessionId, academicSessions.id)).where(eq(academicSessions.campusId, campusId)).orderBy(asc(academicSessions.name), asc(academicTerms.startsOn));
-  const list = await db.select().from(assessments).where(eq(assessments.campusId, campusId)).orderBy(asc(assessments.name));
+  const list = sortAssessments(await db.select().from(assessments).where(eq(assessments.campusId, campusId)).orderBy(asc(assessments.name)), (a) => a.name);
   return { me, campusId, manager, pairs, terms, list };
 }
 

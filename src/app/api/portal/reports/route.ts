@@ -6,6 +6,7 @@ import { isUuid, text } from "@/lib/admin-guard";
 import { getPortalIdentity } from "@/lib/portal-auth";
 import { getSiteContent } from "@/lib/site-content";
 import { BEHAVIOURS, compute, rankAcross, DEFAULT_BANDS, type Band, DEFAULT_SETTINGS, headComment, isMockClass, isMockReport, STANDARD_ASSESSMENTS, STANDARD_REPORTS } from "@/lib/report";
+import { sortAssessments } from "@/lib/sort-assessments";
 
 export const dynamic = "force-dynamic";
 const fail = (error: string, status = 422) => NextResponse.json({ error }, { status });
@@ -31,7 +32,7 @@ async function context(request: NextRequest) {
   const order = (name: string) => { const i = STANDARD_REPORTS.findIndex((r) => r.name === name); return i < 0 ? STANDARD_REPORTS.length : i; };
   types.sort((a, b) => terms.findIndex((t) => t.id === a.termId) - terms.findIndex((t) => t.id === b.termId) || order(a.name) - order(b.name));
   const [saved] = await db.select().from(reportSettings).where(eq(reportSettings.campusId, campus.id));
-  const list = await db.select().from(assessments).where(eq(assessments.campusId, campus.id)).orderBy(asc(assessments.name));
+  const list = sortAssessments(await db.select().from(assessments).where(eq(assessments.campusId, campus.id)).orderBy(asc(assessments.name)), (a) => a.name);
   // Falls back to the standard scale until the grading_scales migration has been run.
   const scale = await db.execute(sql`select bands from grading_scales where campus_id = ${campus.id}`).then((r) => (r.rows[0] as { bands: Band[] } | undefined)?.bands, () => undefined);
   const arms = await db.select({ id: classArms.id, className: schoolClasses.name, armName: classArms.name }).from(classArms).innerJoin(schoolClasses, eq(classArms.classId, schoolClasses.id)).where(eq(schoolClasses.campusId, campus.id));
@@ -46,7 +47,7 @@ async function calculate(c: Context, type: Context["types"][number], klass: Cont
   const ids = type.columns.flatMap((col) => col.assessmentIds);
   const scores = roster.length && ids.length ? await db.select().from(componentScores).where(and(inArray(componentScores.assessmentId, ids), inArray(componentScores.studentId, roster.map((p) => p.id)))) : [];
   const { results, notEntered } = compute({
-    classArmId: klass.id, columns: type.columns, bands: c.bands, pupils: roster, subjects: offered,
+    classArmId: klass.id, columns: sortAssessments(type.columns, (col) => col.label), bands: c.bands, pupils: roster, subjects: offered,
     assessments: c.list.map((a) => ({ ...a, maxScore: Number(a.maxScore) })),
     scores: scores.map((s) => ({ ...s, score: Number(s.score) })),
   });
@@ -73,7 +74,7 @@ async function build(c: Context, type: Context["types"][number], klass: Context[
       name: [p.firstName, p.middleName, p.lastName].filter(Boolean).join(" "), firstName: p.firstName, admissionNumber: p.admissionNumber, photo: p.photographUrl,
       className: `${klass.className} ${klass.armName}`, numberInClass: roster.length, classTeacher: teacher?.name ?? "",
       heading: type.heading || "School report sheet", title: `${term.name}${type.name === "End of term" ? "" : ` ${type.name}`} report card ${term.session}`,
-      columns: type.columns.map(({ label, max, counts }) => ({ label, max, counts })), resumes: type.resumesOn,
+      columns: sortAssessments(type.columns, (col) => col.label).map(({ label, max, counts }) => ({ label, max, counts })), resumes: type.resumesOn,
       school: c.campus.name, address: c.campus.address, motto: c.settings.motto,
       autoHead: results.get(p.id)!.rows.length ? headComment(results.get(p.id)!.average, p.firstName, c.settings) : "",
     },
