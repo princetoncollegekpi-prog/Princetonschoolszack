@@ -1,5 +1,5 @@
 "use client";
-import { SelectAll } from "@/components/select-all";
+import { CheckList } from "@/components/check-list";
 
 import { useEffect, useState } from "react";
 
@@ -70,8 +70,8 @@ export function TeacherAssignmentManager({ campus }: { campus: string }) {
       <p>Link a staff member to a class arm and taught subject. Teachers then see the class register, prepare login slips and manage CBT for that assignment.</p>
       <form className="assignment-form" onSubmit={submit}>
         <label className="field"><span>Teacher / staff member</span><select name="staffId" required defaultValue=""><option value="" disabled>Choose staff</option>{staff.map((item) => <option key={item.id} value={item.id}>{item.fullName} · {item.staffNumber}</option>)}</select></label>
-        <label className="field"><span>Class arms</span><select name="classArmIds" multiple size={6} required>{arms.map((item) => <option key={item.id} value={item.id}>{item.className} · {item.armName}</option>)}</select><SelectAll /></label>
-        <label className="field"><span>Subjects</span><select name="subjectIds" multiple size={6} required>{subjects.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select><SelectAll /></label>
+        <CheckList label="Class arms" name="classArmIds" options={arms.map((item) => [item.id, `${item.className} · ${item.armName}`])} />
+        <CheckList label="Subjects" name="subjectIds" options={subjects.map((item) => [item.id, String(item.name)])} />
         <button className="button button--burgundy" disabled={busy}>{busy ? "Saving…" : "Assign teacher"}</button>
       </form>
       {notice && <p className="workspace-toast" role="status">✓ {notice}</p>}{error && <p className="form-error" role="alert">{error}</p>}

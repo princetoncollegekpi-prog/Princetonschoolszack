@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { ColumnSections } from "@/components/column-sections";
 import { GradingEditor } from "@/components/grading-editor";
 import { downloadCsv } from "@/lib/csv";
 import { ReportSheet, type Card } from "@/components/report-sheet";
@@ -153,8 +154,9 @@ function Setup({ data, busy, send }: { data: Data; busy: boolean; send: Send }) 
           <label><input type="checkbox" checked={c.counts !== false} onChange={(e) => column(i, { counts: e.target.checked })} /> Counts towards total</label>
           <label>Combine <select value={c.method ?? "total"} onChange={(e) => column(i, { method: e.target.value as Column["method"] })}><option value="total">Add all marks</option><option value="average">Average of percentages</option><option value="best">Best one</option></select></label>
           <label><input type="checkbox" checked={c.optional === true} onChange={(e) => column(i, { optional: e.target.checked })} /> Optional (blank is not flagged)</label>
-          {inTerm.length > 0 && <label><input type="checkbox" checked={inTerm.every((a) => c.assessmentIds.includes(a.id))} onChange={(e) => column(i, { assessmentIds: e.target.checked ? inTerm.map((a) => a.id) : [] })} /> <b>Select all</b></label>}
-          {inTerm.map((a) => <label key={a.id}><input type="checkbox" checked={c.assessmentIds.includes(a.id)} onChange={(e) => column(i, { assessmentIds: e.target.checked ? [...c.assessmentIds, a.id] : c.assessmentIds.filter((id) => id !== a.id) })} /> {a.name} ({a.maxScore})</label>)}
+          <ColumnSections column={c} assessments={inTerm} onChange={(change) => column(i, change)} />
+          {!c.parts && inTerm.length > 0 && <label><input type="checkbox" checked={inTerm.every((a) => c.assessmentIds.includes(a.id))} onChange={(e) => column(i, { assessmentIds: e.target.checked ? inTerm.map((a) => a.id) : [] })} /> <b>Select all</b></label>}
+          {!c.parts && inTerm.map((a) => <label key={a.id}><input type="checkbox" checked={c.assessmentIds.includes(a.id)} onChange={(e) => column(i, { assessmentIds: e.target.checked ? [...c.assessmentIds, a.id] : c.assessmentIds.filter((id) => id !== a.id) })} /> {a.name} ({a.maxScore})</label>)}
           {form.columns.length > 1 && <button type="button" onClick={() => setForm({ ...form, columns: form.columns.filter((_, j) => j !== i) })}>Remove column</button>}
         </fieldset>)}
         <p><button type="button" onClick={() => setForm({ ...form, columns: [...form.columns, blank()] })}>Add column</button> <button disabled={busy}>Save report type</button></p>

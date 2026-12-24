@@ -27,7 +27,8 @@ export const oneDecimal = (n: number) => Math.floor(n * 10 + 1e-7) / 10;
 const clean = (n: number, places: number) => Math.round((n + Number.EPSILON) * 10 ** places) / 10 ** places;
 const rank = (value: number, all: number[]) => 1 + all.filter((v) => v > value).length;
 
-export type Column = { label: string; max: number; assessmentIds: string[]; counts?: boolean; method?: "total" | "average" | "best"; optional?: boolean };
+export type Column = { label: string; max: number; assessmentIds: string[]; counts?: boolean; method?: "total" | "average" | "best"; optional?: boolean; parts?: Part[] };
+export type Part = { label: string; marks: number; assessmentIds: string[]; onlyEntered?: boolean };
 export type Input = {
   classArmId: string;
   columns: Column[];
@@ -47,24 +48,38 @@ export function compute({ classArmId, columns, pupils, subjects, assessments, sc
   const notEntered: string[] = [];
   for (const subject of subjects) {
     const outOf = columns.reduce((sum, c) => sum + (c.counts === false ? 0 : c.max), 0);
-    const parts = columns.map((c) => assessments.filter((a) => c.assessmentIds.includes(a.id) && a.classArmIds.includes(classArmId) && a.subjectIds.includes(subject.id)));
-    if (!parts.some((p) => p.length)) continue;
-    const takers = pupils.filter((p) => parts.flat().some((a) => found.has(`${p.id}|${subject.id}|${a.id}`)));
+    const has = (id: string) => pupils.some((p) => found.has(`${p.id}|${subject.id}|${id}`));
+    // Each column is one or more sections. A section with nothing to count drops out and the rest are rescaled.
+    const parts = columns.map((c) => (c.parts ?? [{ label: c.label, marks: c.max, assessmentIds: c.assessmentIds, onlyEntered: false }]).map((part) => ({
+      ...part,
+      list: assessments.filter((a) => part.assessmentIds.includes(a.id) && a.classArmIds.includes(classArmId) && a.subjectIds.includes(subject.id) && (!part.onlyEntered || has(a.id))),
+    })));
+    const all = parts.flat().flatMap((part) => part.list);
+    if (!columns.some((c) => assessments.some((a) => c.assessmentIds.includes(a.id) && a.classArmIds.includes(classArmId) && a.subjectIds.includes(subject.id)))) continue;
+    const takers = pupils.filter((p) => all.some((a) => found.has(`${p.id}|${subject.id}|${a.id}`)));
     if (!takers.length) { notEntered.push(subject.name); continue; }
     const lines = takers.map((p) => {
       const result = results.get(p.id)!;
       const cols = columns.map((column, i) => {
-        let got = 0, outOf = 0, entered = 0;
-        const shares: number[] = [];
-        for (const a of parts[i]) {
-          const score = found.get(`${p.id}|${subject.id}|${a.id}`);
-          outOf += a.maxScore;
-          if (score === undefined) { if (!column.optional) result.missing.push(`${subject.name}: ${a.name}`); shares.push(0); }
-          else { got += score; entered++; shares.push(score / a.maxScore); }
+        let sum = 0, marks = 0, entered = 0;
+        for (const part of parts[i]) {
+          if (!part.list.length) {
+            if (!part.onlyEntered && !column.optional) result.missing.push(`${subject.name}: no assessment for ${part.label || column.label}`);
+            continue;
+          }
+          let got = 0, outOf = 0;
+          const shares: number[] = [];
+          for (const a of part.list) {
+            const score = found.get(`${p.id}|${subject.id}|${a.id}`);
+            outOf += a.maxScore;
+            if (score === undefined) { if (!column.optional) result.missing.push(`${subject.name}: ${a.name}`); shares.push(0); }
+            else { got += score; entered++; shares.push(score / a.maxScore); }
+          }
+          const share = column.method === "best" ? Math.max(...shares) : column.method === "average" ? shares.reduce((a, b) => a + b, 0) / shares.length : got / outOf;
+          sum += share * part.marks; marks += part.marks;
         }
-        if (!parts[i].length && !column.optional) result.missing.push(`${subject.name}: no assessment for ${column.label}`);
-        const share = column.method === "best" ? Math.max(...shares) : column.method === "average" ? shares.reduce((a, b) => a + b, 0) / shares.length : got / outOf;
-        return entered ? clean(share * column.max, 2) : null;
+        if (!marks && !column.optional) result.missing.push(`${subject.name}: nothing entered for ${column.label}`);
+        return entered ? clean((sum / marks) * column.max, 2) : null;
       });
       // Display-only columns (counts: false) never enter the total.
       const total = clean(cols.reduce<number>((sum, v, i) => sum + (columns[i].counts === false ? 0 : v ?? 0), 0), 2);
@@ -101,18 +116,25 @@ const weeks = [1, 2, 3, 4, 5].map((n) => `Week ${n}`);
 const cwhw = [1, 2, 3, 4, 5, 6, 7, 8].flatMap((n) => [`CW WK${n}`, `HW WK${n}`]);
 export const STANDARD_ASSESSMENTS = [
   ...cwhw.map((name) => ({ name, maxScore: 10, mock: false })),
-  { name: "CA1", maxScore: 100, mock: true },
-  { name: "CA2", maxScore: 100, mock: true },
+  ...([["CA Test 1", 60], ["CA Test 2", 60], ["Exam CBT", 40], ["Exam Theory", 40], ["Exam Practical", 20]] as const).map(([name, maxScore]) => ({ name, maxScore, mock: false })),
+  ...([["Mock 1", 100], ["Mock 2", 100], ["Mock 200", 200]] as const).map(([name, maxScore]) => ({ name, maxScore, mock: true })),
   ...weeks.map((name) => ({ name, maxScore: 20, mock: false })),
   { name: "Mid-term Test", maxScore: 60, mock: false },
   { name: "Examination", maxScore: 60, mock: false },
   { name: "Mock Examination", maxScore: 100, mock: true },
 ];
-type Preset = { name: string; columns: { label: string; max: number; from: string[]; counts?: boolean }[] };
+type PresetPart = { label: string; marks: number; from: string[]; onlyEntered?: boolean };
+type Preset = { name: string; columns: { label: string; max: number; from: string[]; counts?: boolean; parts?: PresetPart[] }[] };
+const section = (label: string, marks: number, from: string[], onlyEntered = false) => ({ label, marks, from, onlyEntered });
+const column = (label: string, parts: PresetPart[]) => ({ label, parts, max: parts.reduce((s, p) => s + p.marks, 0), from: parts.flatMap((p) => p.from) });
+// Weeks 1-4 are cwhw 0-7 (80 marks, counted as 40); weeks 5-8 are cwhw 8-15.
+const ca1 = column("CA1", [section("CW and HW weeks 1-4", 40, cwhw.slice(0, 8)), section("1st CA test", 60, ["CA Test 1"])]);
+const ca2 = column("CA2", [section("CW and HW weeks 5-8", 40, cwhw.slice(8)), section("2nd CA test", 60, ["CA Test 2"])]);
 export const STANDARD_REPORTS: Preset[] = [
   // The school's weekly sheet: the first nine (CW1 to CW5) make TOTAL; the other seven are shown only.
   { name: "Weekly CW/HW", columns: cwhw.map((name, i) => ({ label: name, max: 10, from: [name], counts: i < 9 })) },
-  { name: "Mock (CA1, CA2 & exam)", columns: [{ label: "CA1", max: 100, from: ["CA1"] }, { label: "CA2", max: 100, from: ["CA2"] }, { label: "Mock total", max: 200, from: ["Mock Examination"], counts: false }, { label: "Mock avg", max: 100, from: ["Mock Examination"] }] },
+  { name: "Term (CA1, CA2 & exam)", columns: [ca1, ca2, column("Exam", [section("CBT", 40, ["Exam CBT"]), section("Theory", 40, ["Exam Theory"]), section("Practical", 20, ["Exam Practical"], true)])] },
+  { name: "Mock term (CA1, CA2 & mock)", columns: [ca1, ca2, column("Mock", [section("Mock", 100, ["Mock 1", "Mock 2", "Mock 200"], true)])] },
   { name: "Mid-term", columns: [{ label: "Test", max: 60, from: ["Mid-term Test"] }, { label: "Weekly work", max: 40, from: weeks.slice(0, 4) }] },
   { name: "End of term", columns: [{ label: "Weekly work", max: 20, from: weeks }, { label: "Mid-term", max: 20, from: ["Mid-term Test"] }, { label: "Exam", max: 60, from: ["Examination"] }] },
   { name: "Mock (Grade 9 & 12)", columns: [{ label: "Mock exam", max: 100, from: ["Mock Examination"] }] },

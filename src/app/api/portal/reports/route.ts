@@ -160,7 +160,7 @@ export async function POST(request: NextRequest) {
         }
         for (const report of STANDARD_REPORTS) {
           if (c.types.some((t) => t.termId === term.id && t.name.toLowerCase() === report.name.toLowerCase())) continue;
-          const columns = report.columns.map(({ label, max, from, counts }) => ({ label, max, counts, assessmentIds: from.flatMap((name) => ids.get(name) ?? []) }));
+          const columns = report.columns.map(({ label, max, from, counts, parts }) => ({ label, max, counts, parts: parts?.map(({ from, ...p }) => ({ ...p, assessmentIds: from.flatMap((name) => ids.get(name) ?? []) })), assessmentIds: from.flatMap((name) => ids.get(name) ?? []) }));
           if (columns.some((col) => !col.assessmentIds.length)) continue;
           await tx.insert(reportTypes).values({ campusId, termId: term.id, name: report.name, columns });
           count++;
@@ -193,10 +193,11 @@ export async function POST(request: NextRequest) {
     const columns = (Array.isArray(body.columns) ? body.columns : []).slice(0, 20).map((raw) => {
       const col = (raw ?? {}) as Record<string, unknown>;
       const ids = Array.isArray(col.assessmentIds) ? col.assessmentIds.filter(isUuid) : [];
-      return { label: text(col.label, 40), max: Number(col.max), assessmentIds: ids, counts: col.counts !== false, method: (col.method === "average" || col.method === "best" ? col.method : "total") as "total" | "average" | "best", optional: col.optional === true };
+      return { label: text(col.label, 40), max: Number(col.max), assessmentIds: ids, counts: col.counts !== false, method: (col.method === "average" || col.method === "best" ? col.method : "total") as "total" | "average" | "best", optional: col.optional === true, parts: Array.isArray(col.parts) && col.parts.length ? col.parts.slice(0, 8).map((p) => ({ label: text(p?.label, 40), marks: Number(p?.marks), onlyEntered: p?.onlyEntered === true, assessmentIds: ((Array.isArray(p?.assessmentIds) ? p.assessmentIds : []) as string[]).filter((id) => c.list.some((a) => a.id === id && a.termId === body.termId)) })) : undefined };
     });
     if (!name || !c.terms.some((t) => t.id === termId)) return fail("Enter a name and choose a term.");
     if (!columns.length || columns.some((col) => !col.label || !(col.max > 0) || !col.assessmentIds.length)) return fail("Every column needs a heading, its marks and at least one assessment.");
+    if (columns.some((col) => col.parts && (col.parts.some((p) => !(p.marks > 0) || !p.assessmentIds.length) || Math.abs(col.parts.reduce((t, p) => t + p.marks, 0) - col.max) > 0.001))) return fail("Give every section its marks and at least one assessment.");
     if (!columns.some((col) => col.counts)) return fail("Tick at least one column to count towards the total.");
     const chosen = columns.flatMap((col) => col.assessmentIds);
     if (new Set(chosen).size !== chosen.length || chosen.some((id) => !c.list.some((a) => a.id === id && a.termId === termId))) return fail("Use each assessment once, from the chosen term.");

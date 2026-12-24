@@ -69,3 +69,13 @@ it("uses custom boundaries, GPA and column methods", () => {
   expect(results.get("a")!.rows[0]).toMatchObject({ total: 100, grade: "P" });
   expect(results.get("a")!.gpa).toBe(4);
 });
+
+it("counts CW and HW (80) as 40 beside a 60 mark CA test, and drops an unused practical", () => {
+  const ids = ["w0", "w1", "w2"];
+  const { results } = compute({ ...input, pupils: [{ id: "a" }], subjects: [{ id: "m", name: "Maths" }],
+    columns: [{ label: "CA1", max: 100, assessmentIds: ["w0", "w1"], parts: [{ label: "Work", marks: 40, assessmentIds: ["w0"] }, { label: "Test", marks: 60, assessmentIds: ["w1"] }] },
+      { label: "Exam", max: 100, assessmentIds: ["ca", "w2"], parts: [{ label: "CBT", marks: 80, assessmentIds: ["ca"] }, { label: "Practical", marks: 20, assessmentIds: ["w2"], onlyEntered: true }] }],
+    assessments: [...ids.map((id, i) => assessment(id, [80, 60, 20][i])), assessment("ca", 80)],
+    scores: ([["w0", 80], ["w1", 30], ["ca", 60]] as const).map(([assessmentId, score]) => ({ studentId: "a", subjectId: "m", assessmentId, score })) });
+  expect(results.get("a")!.rows[0].cols).toEqual([70, 75]);
+});
