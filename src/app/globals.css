@@ -1109,3 +1109,6 @@ img, svg { display: block; }
   .bulk-print tr { break-inside: avoid; }
 }
 .my-photo { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-size: 12px; }
+
+.sheet table.sheet-wide { font-size: 9px; }
+.sheet table.sheet-wide th, .sheet table.sheet-wide td { padding: 2px; }

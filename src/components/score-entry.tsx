@@ -1,4 +1,5 @@
 "use client";
+import { ScoreSheetIO } from "@/components/score-sheet-io";
 import { SelectAll } from "@/components/select-all";
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -89,6 +90,7 @@ export function ScoreEntry({ campus }: { campus: string }) {
       </>}
 
       {!view && columns.length > 0 && <>
+        <ScoreSheetIO pupils={data.pupils} columns={columns} saved={saved} onImport={(found) => setEdits((now) => ({ ...now, ...found }))} />
         <textarea rows={4} value={paste} onChange={(e) => setPaste(e.target.value)} placeholder="Paste scores copied from Excel here" aria-label="Paste scores from Excel" />
         <p><button type="button" onClick={autoFill}>Auto Fill</button> <button type="button" onClick={() => { setEdits({}); setPaste(""); }}>Reset</button></p>
         <table className="score-table"><thead><tr><th>S/N</th><th>Name of student</th>{columns.map((a) => <th key={a.id}>{a.name} ({Number(a.maxScore)})</th>)}</tr></thead>

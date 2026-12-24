@@ -1,11 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { GradingEditor } from "@/components/grading-editor";
+import { downloadCsv } from "@/lib/csv";
 import { ReportSheet, type Card } from "@/components/report-sheet";
 import { BEHAVIOURS, oneDecimal, ordinal, type Column, type Settings } from "@/lib/report";
 
 type Type = { id: string; termId: string; name: string; heading: string; columns: Column[]; resumesOn: string | null };
-type Data = { manager: boolean; terms: { id: string; name: string; session: string }[]; types: Type[]; settings: Settings; classes: { id: string; label: string }[]; assessments: { id: string; termId: string; name: string; maxScore: number }[]; cards: Card[]; notEntered: string[]; logoUrl?: string };
+type Data = { bands?: import("@/lib/report").Band[]; manager: boolean; terms: { id: string; name: string; session: string }[]; types: Type[]; settings: Settings; classes: { id: string; label: string }[]; assessments: { id: string; termId: string; name: string; maxScore: number }[]; cards: Card[]; notEntered: string[]; logoUrl?: string };
 const EMPTY: Data = { manager: false, terms: [], types: [], settings: { motto: "", headHigh: "", headMid: "", headLow: "" }, classes: [], assessments: [], cards: [], notEntered: [] };
 const LABELS: Record<string, string> = { draft: "Draft", submitted: "Submitted", approved: "Approved", published: "Published", rejected: "Returned" };
 type Send = (body: object) => Promise<boolean>;
@@ -79,7 +81,7 @@ export function ReportManager({ campus }: { campus: string }) {
           <ReportSheet card={current} logoUrl={data.logoUrl} />
         </>}
 
-        {(tab === "broad" || tab === "ledger" || tab === "print") && <p className="no-print"><button type="button" onClick={() => window.print()}>Print</button></p>}
+        {(tab === "broad" || tab === "ledger" || tab === "print") && <p className="no-print"><button type="button" onClick={() => downloadCsv("results.csv", [["Admission no", "Name", "Subject", ...columns.map((c) => c.label), "Total", "Score", "Grade", "Position", "All arms", "GPA"], ...data.cards.flatMap((k) => k.data.rows.map((r) => [k.data.admissionNumber, k.data.name, r.subject, ...r.cols, r.total, r.score ?? r.total, r.grade, r.position, r.armsPosition ?? null, k.data.gpa ?? null]))])}>Download CSV</button> <button type="button" onClick={() => window.print()}>Print</button></p>}
         {tab === "print" && data.cards.filter((c) => c.data.rows.length).map((c) => <ReportSheet key={c.studentId} card={c} logoUrl={data.logoUrl} />)}
         {tab === "broad" && <div className="sheet-scroll"><table className="record-table"><thead><tr><th>Name</th>{subjectList.map(([id, name]) => <th key={id}>{name}</th>)}<th>Total</th><th>Average</th><th>Position</th></tr></thead>
           <tbody>{data.cards.map((c) => <tr key={c.studentId}><td>{c.data.name}</td>{subjectList.map(([id]) => <td key={id}>{c.data.rows.find((r) => r.subjectId === id)?.total ?? "-"}</td>)}<td>{c.data.total}</td><td>{c.data.rows.length ? oneDecimal(c.data.average) : "-"}</td><td>{c.data.position ? ordinal(c.data.position) : "-"}</td></tr>)}</tbody></table></div>}
@@ -137,6 +139,7 @@ function Setup({ data, busy, send }: { data: Data; busy: boolean; send: Send }) 
         <select name="session" aria-label="Session" required><option value="">- session -</option>{[...new Set(data.terms.map((t) => t.session))].reverse().map((s) => <option key={s}>{s}</option>)}</select>
         <button disabled={busy}>Create report cards</button>
       </form>
+      {data.bands && <GradingEditor initial={data.bands} onSave={(bands) => void send({ action: "save_grading", bands })} />}
       <form onSubmit={async (e) => { e.preventDefault(); if (await send({ action: "save_type", ...form })) setForm({ ...form, id: "", name: "", columns: [blank()] }); }}>
         <h3>{form.id ? "Edit report type" : "New report type"}</h3>
         <select aria-label="Term" value={form.termId} onChange={(e) => setForm({ ...form, termId: e.target.value, columns: [blank()] })} required><option value="">- term -</option>{data.terms.map((t) => <option key={t.id} value={t.id}>{t.session} · {t.name}</option>)}</select>
@@ -147,6 +150,9 @@ function Setup({ data, busy, send }: { data: Data; busy: boolean; send: Send }) 
         {form.columns.map((c, i) => <fieldset key={i}><legend>Column {i + 1}</legend>
           <input aria-label={`Column ${i + 1} heading`} placeholder="Heading" value={c.label} onChange={(e) => column(i, { label: e.target.value })} />
           <input aria-label={`Column ${i + 1} marks`} inputMode="numeric" placeholder="Marks" value={c.max || ""} onChange={(e) => column(i, { max: Number(e.target.value) || 0 })} />
+          <label><input type="checkbox" checked={c.counts !== false} onChange={(e) => column(i, { counts: e.target.checked })} /> Counts towards total</label>
+          <label>Combine <select value={c.method ?? "total"} onChange={(e) => column(i, { method: e.target.value as Column["method"] })}><option value="total">Add all marks</option><option value="average">Average of percentages</option><option value="best">Best one</option></select></label>
+          <label><input type="checkbox" checked={c.optional === true} onChange={(e) => column(i, { optional: e.target.checked })} /> Optional (blank is not flagged)</label>
           {inTerm.length > 0 && <label><input type="checkbox" checked={inTerm.every((a) => c.assessmentIds.includes(a.id))} onChange={(e) => column(i, { assessmentIds: e.target.checked ? inTerm.map((a) => a.id) : [] })} /> <b>Select all</b></label>}
           {inTerm.map((a) => <label key={a.id}><input type="checkbox" checked={c.assessmentIds.includes(a.id)} onChange={(e) => column(i, { assessmentIds: e.target.checked ? [...c.assessmentIds, a.id] : c.assessmentIds.filter((id) => id !== a.id) })} /> {a.name} ({a.maxScore})</label>)}
           {form.columns.length > 1 && <button type="button" onClick={() => setForm({ ...form, columns: form.columns.filter((_, j) => j !== i) })}>Remove column</button>}

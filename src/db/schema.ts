@@ -723,7 +723,7 @@ export const reportTypes = pgTable("report_types", {
   termId: uuid("term_id").notNull().references(() => academicTerms.id),
   name: text("name").notNull(),
   heading: text("heading").notNull().default(""),
-  columns: jsonb("columns").$type<{ label: string; max: number; assessmentIds: string[] }[]>().notNull(),
+  columns: jsonb("columns").$type<{ label: string; max: number; assessmentIds: string[]; counts?: boolean; method?: "total" | "average" | "best"; optional?: boolean }[]>().notNull(),
   resumesOn: date("resumes_on"),
 }, (t) => [uniqueIndex("report_types_campus_id_term_id_name_key").on(t.campusId, t.termId, t.name)]);
 

@@ -5,7 +5,7 @@ import { academicSessions, academicTerms, assessments, auditLogs, classArms, cla
 import { isUuid, text } from "@/lib/admin-guard";
 import { getPortalIdentity } from "@/lib/portal-auth";
 import { getSiteContent } from "@/lib/site-content";
-import { BEHAVIOURS, compute, DEFAULT_SETTINGS, headComment, isMockClass, isMockReport, STANDARD_ASSESSMENTS, STANDARD_REPORTS } from "@/lib/report";
+import { BEHAVIOURS, compute, rankAcross, DEFAULT_BANDS, type Band, DEFAULT_SETTINGS, headComment, isMockClass, isMockReport, STANDARD_ASSESSMENTS, STANDARD_REPORTS } from "@/lib/report";
 
 export const dynamic = "force-dynamic";
 const fail = (error: string, status = 422) => NextResponse.json({ error }, { status });
@@ -32,21 +32,31 @@ async function context(request: NextRequest) {
   types.sort((a, b) => terms.findIndex((t) => t.id === a.termId) - terms.findIndex((t) => t.id === b.termId) || order(a.name) - order(b.name));
   const [saved] = await db.select().from(reportSettings).where(eq(reportSettings.campusId, campus.id));
   const list = await db.select().from(assessments).where(eq(assessments.campusId, campus.id)).orderBy(asc(assessments.name));
-  return { me, campus, manager, classes, terms, types, list, settings: saved ?? { campusId: campus.id, ...DEFAULT_SETTINGS } };
+  // Falls back to the standard scale until the grading_scales migration has been run.
+  const scale = await db.execute(sql`select bands from grading_scales where campus_id = ${campus.id}`).then((r) => (r.rows[0] as { bands: Band[] } | undefined)?.bands, () => undefined);
+  const arms = await db.select({ id: classArms.id, className: schoolClasses.name, armName: classArms.name }).from(classArms).innerJoin(schoolClasses, eq(classArms.classId, schoolClasses.id)).where(eq(schoolClasses.campusId, campus.id));
+  return { me, bands: scale ?? DEFAULT_BANDS, arms, campus, manager, classes, terms, types, list, settings: saved ?? { campusId: campus.id, ...DEFAULT_SETTINGS } };
 }
 type Context = NonNullable<Awaited<ReturnType<typeof context>>>;
 
-async function build(c: Context, type: Context["types"][number], klass: Context["classes"][number]) {
+async function calculate(c: Context, type: Context["types"][number], klass: Context["classes"][number]) {
   const roster = await db.select().from(students).where(and(eq(students.campusId, c.campus.id), eq(students.classArmId, klass.id), eq(students.status, "active"))).orderBy(asc(students.lastName), asc(students.firstName));
   const offered = await db.select({ id: subjects.id, name: subjects.name }).from(classSubjects).innerJoin(subjects, eq(classSubjects.subjectId, subjects.id))
     .where(and(eq(classSubjects.classArmId, klass.id), eq(classSubjects.active, true))).orderBy(asc(subjects.name));
   const ids = type.columns.flatMap((col) => col.assessmentIds);
   const scores = roster.length && ids.length ? await db.select().from(componentScores).where(and(inArray(componentScores.assessmentId, ids), inArray(componentScores.studentId, roster.map((p) => p.id)))) : [];
   const { results, notEntered } = compute({
-    classArmId: klass.id, columns: type.columns, pupils: roster, subjects: offered,
+    classArmId: klass.id, columns: type.columns, bands: c.bands, pupils: roster, subjects: offered,
     assessments: c.list.map((a) => ({ ...a, maxScore: Number(a.maxScore) })),
     scores: scores.map((s) => ({ ...s, score: Number(s.score) })),
   });
+  return { roster, results, notEntered };
+}
+
+async function build(c: Context, type: Context["types"][number], klass: Context["classes"][number]) {
+  const { roster, results, notEntered } = await calculate(c, type, klass);
+  const all = [...results.values()];
+  for (const arm of c.arms.filter((a) => a.className === klass.className && a.id !== klass.id)) all.push(...(await calculate(c, type, arm)).results.values());
   const stored = await db.select().from(reportCards).where(and(eq(reportCards.reportTypeId, type.id), eq(reportCards.campusId, c.campus.id), eq(reportCards.classArmId, klass.id)));
   const term = c.terms.find((t) => t.id === type.termId)!;
   // The class teacher at the end of the report's term (today's, while the term is running or undated).
@@ -58,11 +68,12 @@ async function build(c: Context, type: Context["types"][number], klass: Context[
   const live = roster.map((p) => ({
     studentId: p.id,
     data: {
-      ...results.get(p.id)!,
+      ...rankAcross(results.get(p.id)!, all),
+      bands: c.bands,
       name: [p.firstName, p.middleName, p.lastName].filter(Boolean).join(" "), firstName: p.firstName, admissionNumber: p.admissionNumber, photo: p.photographUrl,
       className: `${klass.className} ${klass.armName}`, numberInClass: roster.length, classTeacher: teacher?.name ?? "",
       heading: type.heading || "School report sheet", title: `${term.name}${type.name === "End of term" ? "" : ` ${type.name}`} report card ${term.session}`,
-      columns: type.columns.map(({ label, max }) => ({ label, max })), resumes: type.resumesOn,
+      columns: type.columns.map(({ label, max, counts }) => ({ label, max, counts })), resumes: type.resumesOn,
       school: c.campus.name, address: c.campus.address, motto: c.settings.motto,
       autoHead: results.get(p.id)!.rows.length ? headComment(results.get(p.id)!.average, p.firstName, c.settings) : "",
     },
@@ -92,7 +103,7 @@ export async function GET(request: NextRequest) {
   const built = type && klass ? await build(c, type, klass) : { cards: [], notEntered: [] };
   return NextResponse.json({
     manager: c.manager, terms: c.terms, types: c.types, settings: c.settings,
-    classes: c.classes.map((k) => ({ id: k.id, label: `${k.className} ${k.armName}` })),
+    bands: c.bands, classes: c.classes.map((k) => ({ id: k.id, label: `${k.className} ${k.armName}` })),
     assessments: c.manager ? c.list.map((a) => ({ id: a.id, termId: a.termId, name: a.name, maxScore: Number(a.maxScore) })) : [],
     logoUrl: (await getSiteContent()).logoUrl,
     ...built,
@@ -107,6 +118,18 @@ export async function POST(request: NextRequest) {
   const campusId = c.campus.id;
   const log = (entityId: string, metadata: Record<string, unknown> = {}) => db.insert(auditLogs).values({ actorProfileId: c.me.profile.id, campusId, action, entityType: "report", entityId, metadata });
   const done = () => NextResponse.json({ ok: true });
+
+  if (action === "save_grading") {
+    if (!c.manager) return fail("Only administrators can change grading.", 403);
+    const bands: Band[] = (Array.isArray(body.bands) ? body.bands as Band[] : []).slice(0, 20).map((b) => ({ min: Number(b?.min), letter: text(b?.letter, 5), remark: text(b?.remark, 40), point: b?.point === null || b?.point === undefined ? null : Number(b.point) }));
+    const mins = bands.map((b) => b.min);
+    if (!mins.includes(0) || new Set(mins).size !== mins.length || bands.some((b) => !b.letter || !(b.min >= 0 && b.min <= 100) || Number.isNaN(b.point))) return fail("Give each grade a letter and a different lowest mark from 0 to 100, with one grade starting at 0.");
+    const json = JSON.stringify(bands);
+    const saved = await db.execute(sql`insert into grading_scales (campus_id, bands) values (${campusId}, ${json}::jsonb) on conflict (campus_id) do update set bands = excluded.bands`).then(() => true, () => false);
+    if (!saved) return fail("Run the grading_scales migration in Supabase first.", 500);
+    await log(campusId, { bands });
+    return done();
+  }
 
   if (action === "create_standard") {
     if (!c.manager) return fail("Only administrators can set up report cards.", 403);
@@ -137,7 +160,7 @@ export async function POST(request: NextRequest) {
         }
         for (const report of STANDARD_REPORTS) {
           if (c.types.some((t) => t.termId === term.id && t.name.toLowerCase() === report.name.toLowerCase())) continue;
-          const columns = report.columns.map(({ label, max, from }) => ({ label, max, assessmentIds: from.flatMap((name) => ids.get(name) ?? []) }));
+          const columns = report.columns.map(({ label, max, from, counts }) => ({ label, max, counts, assessmentIds: from.flatMap((name) => ids.get(name) ?? []) }));
           if (columns.some((col) => !col.assessmentIds.length)) continue;
           await tx.insert(reportTypes).values({ campusId, termId: term.id, name: report.name, columns });
           count++;
@@ -167,14 +190,14 @@ export async function POST(request: NextRequest) {
       return done();
     }
     const name = text(body.name, 60), termId = text(body.termId, 36);
-    const columns = (Array.isArray(body.columns) ? body.columns : []).slice(0, 6).map((raw) => {
+    const columns = (Array.isArray(body.columns) ? body.columns : []).slice(0, 20).map((raw) => {
       const col = (raw ?? {}) as Record<string, unknown>;
       const ids = Array.isArray(col.assessmentIds) ? col.assessmentIds.filter(isUuid) : [];
-      return { label: text(col.label, 40), max: Number(col.max), assessmentIds: ids };
+      return { label: text(col.label, 40), max: Number(col.max), assessmentIds: ids, counts: col.counts !== false, method: (col.method === "average" || col.method === "best" ? col.method : "total") as "total" | "average" | "best", optional: col.optional === true };
     });
     if (!name || !c.terms.some((t) => t.id === termId)) return fail("Enter a name and choose a term.");
     if (!columns.length || columns.some((col) => !col.label || !(col.max > 0) || !col.assessmentIds.length)) return fail("Every column needs a heading, its marks and at least one assessment.");
-    if (columns.reduce((sum, col) => sum + col.max, 0) !== 100) return fail("The column marks must add up to 100.");
+    if (!columns.some((col) => col.counts)) return fail("Tick at least one column to count towards the total.");
     const chosen = columns.flatMap((col) => col.assessmentIds);
     if (new Set(chosen).size !== chosen.length || chosen.some((id) => !c.list.some((a) => a.id === id && a.termId === termId))) return fail("Use each assessment once, from the chosen term.");
     if (c.types.some((t) => t.id !== current?.id && t.termId === termId && t.name.toLowerCase() === name.toLowerCase())) return fail("This term already has a report type with that name.", 409);
