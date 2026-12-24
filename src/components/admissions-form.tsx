@@ -47,7 +47,7 @@ export function AdmissionsForm({ campuses }: { campuses: CampusChoice[] }) {
           <span className="form-success__icon" aria-hidden="true">✓</span>
           <p className="eyebrow eyebrow--dark">Enquiry received</p>
           <h3>Thank you for thinking of Princeton.</h3>
-          <p>Your enquiry is securely recorded. Please keep your reference number for follow-up.</p>
+          <p>Thank you for contacting Princeton Schools. Your enquiry has been received successfully. Our team will get back to you shortly.</p><p>Please keep your reference number for follow-up.</p>
           <div className="reference-code"><span>Enquiry reference</span><strong>{reference}</strong></div>
           <button type="button" className="button button--burgundy" onClick={() => setReference("")}>Send another enquiry</button>
         </div>

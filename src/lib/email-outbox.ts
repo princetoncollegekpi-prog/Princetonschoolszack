@@ -1,6 +1,6 @@
 import { and, asc, eq, lt, or, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { emailOutbox } from "@/db/schema";
+import { admissionEnquiries, campuses, emailOutbox } from "@/db/schema";
 
 const resendApiKey = process.env.RESEND_API_KEY;
 const resendFrom = process.env.RESEND_FROM_EMAIL;
@@ -17,7 +17,21 @@ function retryDelayMs(attempt: number) {
   return Math.min(60 * 60 * 1000, 60 * 1000 * 2 ** Math.min(attempt, 6));
 }
 
-async function deliver(email: QueuedEmail) {
+// Staff reply to the family; families reply to the campus inbox (the sender address has no mailbox).
+async function replyAddress(job: { category: string; admissionEnquiryId: string | null }) {
+  if (!job.admissionEnquiryId) return undefined;
+  const [row] = await db
+    .select({ family: admissionEnquiries.email, slug: campuses.slug, campusEmail: campuses.admissionsEmail })
+    .from(admissionEnquiries)
+    .innerJoin(campuses, eq(campuses.id, admissionEnquiries.campusId))
+    .where(eq(admissionEnquiries.id, job.admissionEnquiryId))
+    .limit(1);
+  if (!row) return undefined;
+  if (job.category !== "applicant_acknowledgement") return row.family;
+  return row.campusEmail?.trim() || process.env[`${row.slug.toUpperCase()}_ADMISSIONS_EMAIL`]?.trim() || undefined;
+}
+
+async function deliver(email: QueuedEmail, replyTo?: string) {
   if (!resendApiKey || !resendFrom) return { configured: false as const };
 
   try {
@@ -32,6 +46,7 @@ async function deliver(email: QueuedEmail) {
         from: resendFrom,
         to: [email.recipient],
         subject: email.subject,
+        ...(replyTo ? { reply_to: replyTo } : {}),
         text: email.textBody,
         ...(email.htmlBody ? { html: email.htmlBody } : {}),
       }),
@@ -39,7 +54,10 @@ async function deliver(email: QueuedEmail) {
       signal: AbortSignal.timeout(8_000),
     });
 
-    if (response.ok) return { configured: true as const, sent: true as const };
+    if (response.ok) {
+      const body = (await response.json().catch(() => null)) as { id?: string } | null;
+      return { configured: true as const, sent: true as const, messageId: body?.id ?? null };
+    }
     const providerMessage = (await response.text()).slice(0, 420);
     return { configured: true as const, sent: false as const, error: `Resend ${response.status}: ${providerMessage}` };
   } catch (error) {
@@ -90,9 +108,9 @@ export async function processEmailOutbox(limit = 8) {
 
   const outcomes = await Promise.all(claimed.map(async (job) => {
     const attempt = job.attempts;
-    const result = await deliver(job);
+    const result = await deliver(job, await replyAddress(job).catch(() => undefined));
     if (result.configured && result.sent) {
-      await db.update(emailOutbox).set({ status: "sent", sentAt: new Date(), lastError: null, updatedAt: new Date() }).where(eq(emailOutbox.id, job.id));
+      await db.update(emailOutbox).set({ status: "sent", providerMessageId: result.messageId, sentAt: new Date(), lastError: null, updatedAt: new Date() }).where(eq(emailOutbox.id, job.id));
       return "sent" as const;
     }
 

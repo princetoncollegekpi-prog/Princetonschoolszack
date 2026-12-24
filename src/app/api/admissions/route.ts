@@ -1,9 +1,10 @@
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { admissionEnquiries, emailOutbox } from "@/db/schema";
 import { ensureDefaultCampuses, getCampusBySlug } from "@/lib/default-campuses";
 import { processEmailOutbox } from "@/lib/email-outbox";
+import { tooManyAttempts } from "@/lib/login-limit";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -67,6 +68,12 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Complete the required fields, verify the date and consent, then submit again." }, { status: 422 });
   }
 
+  // Only a hash of the address is stored. More than 10 in 15 minutes is blocked.
+  const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  if (await tooManyAttempts(`enquiry:${createHash("sha256").update(ip).digest("hex").slice(0, 32)}`)) {
+    return NextResponse.json({ error: "Too many enquiries from this connection. Please wait 15 minutes and try again." }, { status: 429 });
+  }
+
   try {
     await ensureDefaultCampuses();
     const campus = await getCampusBySlug(campusSlug);
@@ -76,10 +83,14 @@ export async function POST(request: NextRequest) {
     const escapedName = escapeHtml(guardianName);
     const escapedStudent = escapeHtml(studentName);
     const escapedCampus = escapeHtml(campus.name);
+    const submittedAt = new Intl.DateTimeFormat("en-GB", { dateStyle: "full", timeStyle: "short", timeZone: "Africa/Lagos" }).format(new Date());
+    const campusInbox = campus.admissionsEmail?.trim() || process.env[`${campusSlug.toUpperCase()}_ADMISSIONS_EMAIL`]?.trim();
+    const central = process.env.SUPER_ADMIN_EMAIL?.trim();
     const applicantText = `Dear ${guardianName},\n\nThank you for contacting Princeton Schools about ${studentName}. Your enquiry reference is ${referenceNumber}. The ${campus.name} admissions team will follow up using the contact details you provided.\n\nPrinceton Schools Admissions`;
     const applicantHtml = `<p>Dear ${escapedName},</p><p>Thank you for contacting Princeton Schools about <strong>${escapedStudent}</strong>. Your enquiry reference is <strong>${referenceNumber}</strong>.</p><p>The ${escapedCampus} admissions team will follow up using the contact details you provided.</p><p>Princeton Schools Admissions</p>`;
     const staffText = [
       `New ${campus.name} admission enquiry ${referenceNumber}`,
+      `Submitted: ${submittedAt} (Lagos time)`,
       `Guardian: ${guardianName} (${relationship})`,
       `Phone: ${phone}${whatsApp ? ` | WhatsApp: ${whatsApp}` : ""}`,
       `Email: ${email}`,
@@ -92,12 +103,12 @@ export async function POST(request: NextRequest) {
       `Learning support: ${supportRequirements || "Not provided"}`,
       `Additional message: ${message || "Not provided"}`,
     ].join("\n");
-    const staffHtml = `<h2>New ${escapedCampus} admission enquiry</h2><p><strong>Reference:</strong> ${referenceNumber}</p><p><strong>Guardian:</strong> ${escapeHtml(guardianName)} (${escapeHtml(relationship)})<br><strong>Phone:</strong> ${escapeHtml(phone)}<br><strong>Email:</strong> ${escapeHtml(email)}</p><p><strong>Prospective student:</strong> ${escapedStudent}<br><strong>Date of birth:</strong> ${dateOfBirth}<br><strong>Applying for:</strong> ${escapeHtml(applyingFor)}<br><strong>Preferred intake:</strong> ${escapeHtml(preferredSession)} · ${escapeHtml(preferredTerm)}</p><p><strong>Current school/class:</strong> ${escapeHtml(currentSchool || "Not provided")} / ${escapeHtml(currentClass || "Not provided")}<br><strong>Previous school:</strong> ${escapeHtml(previousSchool || "Not provided")}</p><p><strong>Reason:</strong> ${escapeHtml(reasonForChoosing || "Not provided")}<br><strong>Support requirements:</strong> ${escapeHtml(supportRequirements || "Not provided")}<br><strong>Additional message:</strong> ${escapeHtml(message || "Not provided")}</p>`;
+    const staffHtml = `<h2>New ${escapedCampus} admission enquiry</h2><p><strong>Reference:</strong> ${referenceNumber}<br><strong>Submitted:</strong> ${submittedAt} (Lagos time)</p><p><strong>Guardian:</strong> ${escapeHtml(guardianName)} (${escapeHtml(relationship)})<br><strong>Phone:</strong> ${escapeHtml(phone)}<br><strong>Email:</strong> ${escapeHtml(email)}<br><strong>WhatsApp:</strong> ${escapeHtml(whatsApp || "Not provided")}<br><strong>Address:</strong> ${escapeHtml(residentialAddress)}</p><p><strong>Prospective student:</strong> ${escapedStudent}<br><strong>Date of birth:</strong> ${dateOfBirth}<br><strong>Gender:</strong> ${escapeHtml(gender)}<br><strong>Applying for:</strong> ${escapeHtml(applyingFor)}<br><strong>Preferred intake:</strong> ${escapeHtml(preferredSession)} · ${escapeHtml(preferredTerm)}</p><p><strong>Current school/class:</strong> ${escapeHtml(currentSchool || "Not provided")} / ${escapeHtml(currentClass || "Not provided")}<br><strong>Previous school:</strong> ${escapeHtml(previousSchool || "Not provided")}</p><p><strong>Reason:</strong> ${escapeHtml(reasonForChoosing || "Not provided")}<br><strong>Support requirements:</strong> ${escapeHtml(supportRequirements || "Not provided")}<br><strong>Additional message:</strong> ${escapeHtml(message || "Not provided")}</p>`;
 
     const jobRecipients = [
-      ...(campus.admissionsEmail ? [{ recipient: campus.admissionsEmail, category: "campus_admission", subject: `New ${campus.name} enquiry · ${referenceNumber}`, textBody: staffText, htmlBody: staffHtml }] : []),
+      ...(campusInbox ? [{ recipient: campusInbox, category: "campus_admission", subject: `New ${campus.name} enquiry · ${referenceNumber}`, textBody: staffText, htmlBody: staffHtml }] : []),
       { recipient: email, category: "applicant_acknowledgement", subject: `We received your Princeton Schools enquiry · ${referenceNumber}`, textBody: applicantText, htmlBody: applicantHtml },
-      ...(process.env.SUPER_ADMIN_EMAIL?.trim() ? [{ recipient: process.env.SUPER_ADMIN_EMAIL.trim(), category: "central_admission_notice", subject: `New ${campus.name} enquiry · ${referenceNumber}`, textBody: staffText, htmlBody: staffHtml }] : []),
+      ...(central && central.toLowerCase() !== campusInbox?.toLowerCase() ? [{ recipient: central, category: "central_admission_notice", subject: `New ${campus.name} enquiry · ${referenceNumber}`, textBody: staffText, htmlBody: staffHtml }] : []),
     ];
 
     const [created] = await db.transaction(async (tx) => {
